@@ -29,7 +29,7 @@ const FIELD_SECTION: Record<string, string | null> = {
   inputMode: 'patterns', nightPlacement: 'patterns',
   salaryType: 'salary', netOrGross: 'salary', globalSalary: 'salary', monthlyHolidays: 'salary',
   absenceDeduction: 'salary', absenceDivisorDays: 'salary', dayHoursBasis: 'salary',
-  restDay: 'settings', district: 'settings', industry: 'settings', woodEmployerSize: 'settings',
+  restDay: 'settings', restHoursNotice: 'settings', district: 'settings', industry: 'settings', woodEmployerSize: 'settings',
   filingDate: 'settings', terminationReason: 'settings', workedOnHolidays: 'settings',
   holidayEveWork: 'settings', cleaningSupervisor: 'settings', renovationWorker: 'settings', employerMealDays: 'settings', metalEmployerSize: 'settings', shiftWork: 'settings',
   insuredAtStart: 'settings', nearYearRecreation: 'settings',
@@ -42,6 +42,7 @@ const FIELD_SECTION: Record<string, string | null> = {
   claimNotice: 'claim_document', claimHebrewContract: 'claim_document', claimResignationReason: 'claim_document',
   vacationUsedDays: null, vacationUsedDaysOrder: null, depositPeriods: 'deductions',
   netAsGross: null, altEmployeePension: null, altHourlyBasis: null, altClaimScope: null, altCap: null,
+  altGardening: null, altDailyThreshold: null,
 };
 
 /** Results sections, by their name on the screen (data-nav-label). */

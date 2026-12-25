@@ -370,20 +370,36 @@ def _last_group_short(employment_periods: list[EmploymentPeriod]) -> bool:
     return v_end < _add_years(v_start, 1) - timedelta(days=1)
 
 
+def _temp_periods(employment_periods: list[EmploymentPeriod], temp_months: int) -> list[list[date]]:
+    """Agriculture/gardening §32(ד): [first day, first permanent day] of every continuous employment.
+
+    By the definition of a break (seniority/SKILL.md §Break Between Employment Periods): the months are
+    employed time, so a break of up to 6 months is not counted in them, and a longer one starts them again."""
+    out = []
+    for group in split_continuous(employment_periods):
+        employed = _employed_day_map(group)
+        n = (_add_months(employed[0], temp_months) - employed[0]).days
+        out.append([employed[0], employed[n] if n < len(employed) else employed[-1] + timedelta(days=1)])
+    return out
+
+
 def _drop_temp_months(
-    years: list[EmploymentYear], rows: list[int], temp_months: int,
-    employment_periods: list[EmploymentPeriod],
+    years: list[EmploymentYear], rows: list[int], temp_months: int, temp_periods: list[list[date]],
 ) -> tuple[list[EmploymentYear], list[int]]:
-    """Agriculture/gardening §32(ד): the first year of the employment loses its first
-    temp_months months (temporary work); the rest of it is a partial year."""
-    first = years[0]
-    whole = first.whole_months - temp_months
-    if whole <= 0:
-        return years[1:], rows[1:]
-    start = _add_months(min(p.start for p in employment_periods), temp_months)
-    years = [EmploymentYear(year_number=first.year_number, start=max(start, first.start), end=first.end,
-                            is_partial=True, whole_months=whole)] + years[1:]
-    return years, rows
+    """The first year of every continuous employment loses its temporary months; the rest of it is a
+    partial year (nothing when it has no more than those months)."""
+    permanent_from = {start: end for start, end in temp_periods}
+    kept_years, kept_rows = [], []
+    for year, row in zip(years, rows):
+        if year.start in permanent_from:
+            whole = year.whole_months - temp_months
+            if whole <= 0:
+                continue
+            year = EmploymentYear(year_number=year.year_number, start=permanent_from[year.start], end=year.end,
+                                  is_partial=True, whole_months=whole)
+        kept_years.append(year)
+        kept_rows.append(row)
+    return kept_years, kept_rows
 
 
 def compute_recreation(
@@ -444,11 +460,10 @@ def compute_recreation(
     )
     result.near_year_presumption = bool(waive_last_waiting and waiting_period
                                         and _last_group_short(employment_periods))
-    if temp_months and employment_years:
-        employment_years, seniority_rows = _drop_temp_months(
-            employment_years, seniority_rows, temp_months, employment_periods)
     if temp_months:  # also in an employment of less than a month: 3% for every month that starts in it
-        result.temp_months_end = _add_months(min(p.start for p in employment_periods), temp_months)
+        result.temp_periods = _temp_periods(employment_periods, temp_months)
+        employment_years, seniority_rows = _drop_temp_months(
+            employment_years, seniority_rows, temp_months, result.temp_periods)
     if not employment_years:
         result.entitled = False
         result.not_entitled_reason = reasons[0] if reasons else "תקופת העסקה פחות משנה"

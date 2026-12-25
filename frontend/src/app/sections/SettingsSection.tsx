@@ -47,6 +47,15 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               <Select.Option value="sunday">ראשון</Select.Option>
             </Select>
           </Field>
+          {formData.rest_day === 'saturday' && (
+            <label className="rights-toggle" style={{ marginBottom: 12 }}>
+              <Switch
+                checked={formData.rest_hours_notice === true}
+                onChange={(checked) => updateField('rest_hours_notice', checked)}
+              />
+              <HelpLabel text="המעסיק הודיע על שעות המנוחה" help={fieldHelp.restHoursNotice} />
+            </label>
+          )}
         </Col>
         <Col span={6}>
           <Field label={<HelpLabel text="מחוז" help={fieldHelp.district} />}>

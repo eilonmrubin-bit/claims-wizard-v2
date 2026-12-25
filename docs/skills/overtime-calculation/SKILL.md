@@ -157,6 +157,12 @@ Stage 8 needs `salary_hourly` which only exists after salary conversion runs. Th
 - A shift = continuous work minus breaks
 - If gap between two work segments ≤ 3 hours → they are ONE shift with a break
 - If gap > 3 hours → two separate shifts
+- **Around midnight too (user decision 25.12.2026):** the same rule holds between the last shift of one date and the first of
+  the next: 15:00–23:00 and 01:00–05:00 are ONE shift with a two-hour break. Hours of Work and Rest Law §20(b) (a break inside a
+  work day is up to three hours) and §21 (at least eight hours between two work days). The gap is a break and is not paid.
+  Limits: the joined shift is at most 24 hours from start to end; shifts under two different wages are not joined (each is
+  priced by its own); shifts of a statistical pattern are not joined, because their clock times and dates are assumed by the
+  software (22:00, 07:00) and not stated by the client. Overlapping shifts are not joined: the form warns about them.
 - Shift net hours = total time minus break time (breaks are not worked hours)
 - A break is a clock time without a date. In a shift that crosses midnight, a break after midnight (00:00–00:30 in an 18:00–06:30 shift) is on the next calendar day and is subtracted like any other break. Each break is placed on the day (the shift's date or the next) where it overlaps the day's worked segments more; a tie goes to the shift's date
 
@@ -326,9 +332,13 @@ Tier assignment happens **ONCE per shift** on the combined total:
 החלון חייב לקיים את כל ארבעת הכללים, בסדר עדיפות יורד:
 
 1. **בדיוק 36 שעות** — לא 35:59, לא 36:01
-2. **כיסוי מלא של השבת** — מהדלקת נרות (יום שישי) ועד הבדלה (מוצאי שבת). אף חלק מהשבת לא נשאר מחוץ לחלון
+2. **כיסוי מלא של יום המנוחה** — אף חלק ממנו לא נשאר מחוץ לחלון. כשיום המנוחה שבת, הסוף תלוי בהודעת המעסיק (החלטת המשתמש 25.12.2026, לפי ע"ע (ארצי) 9623-02-18 מיקוד, סעיפים 87 עד 89 ו-93):
+   - `rest_hours_notice = false` (ברירת המחדל: לא נמסרה הודעה ברורה על שעות המנוחה) — מהדלקת נרות ועד **חצות של מוצאי שבת**. עבודה אחרי חצות אינה מנוחה, אלא אם 36 השעות הושלמו שם לפי כלל 4
+   - `rest_hours_notice = true` — מהדלקת נרות ועד הבדלה
+   - יום מנוחה שישי או ראשון הוא יום לוח שלם, והשדה אינו משפיע
+   - הסבר באקסל כשעבד במוצאי שבת בתקופת התביעה: `export/ot_method_notes.py`, לפי `Week.saturday_night_hours`
 3. **רציפות** — בלוק אחד ללא הפסקות
-4. **מינימום שעות עבודה בתעריף מנוחה** — מיקום החלון על ציר הזמן כך שיכלול כמה שפחות שעות עבודה בפועל מחוץ לשבת עצמה
+4. **מינימום שעות עבודה בתעריף מנוחה** — מיקום החלון על ציר הזמן כך שיכלול כמה שפחות שעות עבודה בפועל מחוץ ליום המנוחה עצמו (כלל 2)
 
 #### 7.3 Shabbat Times — Data Source
 
@@ -429,6 +439,7 @@ function getShabbatTimes(date, district) → { candles: datetime, havdalah: date
 - `after = padding_total - before`
 - `window_start = shabbat_start - before`
 - `window_end = shabbat_end + after`
+- `shabbat_end` = סוף יום המנוחה לפי כלל 2: חצות של מוצאי שבת, או הבדלה כשנמסרה הודעה
 - **מטרה:** מזער `work_in_padding = work_hours_in(window_start, shabbat_start) + work_hours_in(shabbat_end, window_end)`
 
 **שיטה — נקודות שבירה (Breakpoints):**
@@ -520,13 +531,13 @@ Only for a salary tier marked global (`is_global`, salary-conversion/SKILL.md). 
 
 ---
 
-## Alternative Calculations (תחשיב חלופי) — החלטות המשתמש, 09.12.2026 ו-13.12.2026
+## Alternative Calculations (תחשיב חלופי) — החלטות המשתמש, 09.12.2026, 13.12.2026 ו-25.12.2026
 
 **Purpose:** an extra calculation beside the claim. The legal calculation above stays the claim figure everywhere (results, summary, Word claim, Excel appendix, affidavit details). The alternative is never saved as the claim and never reaches the Word claim or the court appendix (the export endpoints refuse an SSOT computed with an alternative).
 
 **Wording rule (user, 13.12.2026):** no user-facing text (screen, Excel, guide, help), and no code comment or doc, says what the alternative is for or names a purpose for it, and no warning line, tag or sentence says it is not part of the claim: it may be shown to the judge or the parties.
 
-**Where (user, 13.12.2026):** not in the input form. On the results page a tab at the right edge ("תחשיב חלופי") opens a collapsible side panel (right) with every option: net as gross (salary-conversion/SKILL.md, only with a net tier) and the three overtime choices below. "הצג תחשיב חלופי" runs `/calculate` with `SSOTInput.alternative` and shows an alternative results page (title "תחשיב חלופי", the options, the regular total vs. this total and the difference, "חזרה לחישוב הרגיל"). Export: Excel only ("תחשיב חלופי לאקסל", POST /export/excel/alternatives = the appendix sheets with prefix "תחשיב חלופי" and the options in the summary sheet). One alternative at a time; nothing is saved.
+**Where (user, 13.12.2026):** not in the input form. On the results page a tab at the right edge ("תחשיב חלופי") opens a collapsible side panel (right) with every option: net as gross (salary-conversion/SKILL.md, only with a net tier), gardening by the general law (below, only in gardening) and the four overtime choices below. "הצג תחשיב חלופי" runs `/calculate` with `SSOTInput.alternative` and shows an alternative results page (title "תחשיב חלופי", the options, the regular total vs. this total and the difference, "חזרה לחישוב הרגיל"). Export: Excel only ("תחשיב חלופי לאקסל", POST /export/excel/alternatives = the appendix sheets with prefix "תחשיב חלופי" and the options in the summary sheet). One alternative at a time; nothing is saved.
 
 **Input:** `SSOT.input.alternative` (ssot/SKILL.md): `net_as_gross`, and:
 
@@ -563,7 +574,16 @@ row.claim_amount = row.hourly_wage × row.claim_multiplier × row.hours
 shift.claim_amount = Σ row.claim_amount
 ```
 
-Only overtime is re-priced. Salary completion is the same as in the claim, except with `premium_only`: the base is treated as paid, so the minimum-wage gap is due on every hour (salary-completion/SKILL.md).
+**`daily_threshold` (user, 25.12.2026)** — `"legal"`: the config's thresholds. `"nine"`: in a 5-day week, overtime starts after 9 hours a day instead of 8.4. It replaces `threshold_5day` in the config of stages 1–7 only, before the options above:
+
+- The 6-day threshold (8), night work, eve of rest or holiday (7), the weekly cap (42), the tiers and the rates do not change. Regular hours above 42 a week are still weekly overtime (stage 6), so the sum can be lower or higher than in the claim.
+- An industry order that sets its own `threshold_5day` (§Industry Overrides) and a worker under 18 (§Under 18) keep their day.
+- The hours a daily or per-shift wage pays for, and the value of a day (vacation, holidays), stay 8.4 / 8: only the overtime threshold changes. Of a global daily wage, an hour between 8.4 and 9 was not paid and is not overtime: claimed at 100% (`unpaid_base`, tier 0).
+- Enabled in the panel only when a shift of the regular calculation has the threshold 8.4.
+
+**`gardening_general_law` (user, 25.12.2026)** — gardening only: the whole case is calculated, shown and exported by the general law and orders, without the agriculture order (input normalization, PIPELINE.md §שלב ⓪א). The rights only that order grants drop out, and the rest follow the general rules (e.g. the pension waiting period of a worker not insured at the start).
+
+Only overtime is re-priced by the pricing options. Salary completion is the same as in the claim, except with `premium_only`: the base is treated as paid, so the minimum-wage gap is due on every hour (salary-completion/SKILL.md).
 
 The overtime result is rebuilt from the re-priced shifts; limitation, deductions (overtime already paid) and the summary follow as in the claim.
 

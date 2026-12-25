@@ -145,6 +145,9 @@ def new_client_input(matter_id: str) -> dict[str, Any]:
     loaded = cases.load_case(latest)
     src = loaded.input if loaded.success and isinstance(loaded.input, dict) else {}
     out = {k: src[k] for k in SHARED_FIELDS if k in src}
+    # the size of the workplace decides the metal order's rates, as wood's own industry does
+    if size := ((src.get("right_specific_inputs") or {}).get("industry") or {}).get("employer_size"):
+        out["right_specific_inputs"] = {"industry": {"employer_size": size}}
     if out.get("industry"):
         out["right_toggles"] = right_toggles(out["industry"])
     gender = (src.get("claim_document") or {}).get("defendant_gender")

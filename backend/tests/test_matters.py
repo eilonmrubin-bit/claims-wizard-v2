@@ -73,6 +73,14 @@ def test_new_client_in_matter_gets_shared_fields_only():
     assert data["right_toggles"]["training_fund"] == {"enabled": True}
 
 
+def test_new_client_in_a_large_metal_plant():
+    big = {**_input("אחמד"), "industry": "metal", "right_specific_inputs": {"industry": {"employer_size": "large"}, "pension": {"x": 1}}}
+    cases.save_case("a", big)
+    m = matters.create_matter("x", ["a"])
+    data = client.get(f"/matters/{m['id']}/new-client").json()["input"]
+    assert data["right_specific_inputs"] == {"industry": {"employer_size": "large"}}
+
+
 def test_first_save_puts_new_client_in_its_matter():
     m = matters.create_matter("x")
     r = client.post("/cases/save", json={"case_id": "c", "input": _input("עלי"), "matter_id": m["id"]}).json()

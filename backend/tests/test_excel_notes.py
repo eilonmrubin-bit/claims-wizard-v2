@@ -64,8 +64,9 @@ class TestJoinSources:
 def test_every_used_key_exists():
     """A key renamed in LEGAL_TEXT.md would silently drop its source from the sheet."""
     text = Path(rules_used.__file__).read_text(encoding="utf-8")
-    # stated in the method with their source, next to what they explain (section_14.py, wage_supplements.py, _due_note)
-    stated = {"s14", "supplements", "due", "due_monthly"}
+    # stated in the method with their source, next to what they explain (section_14.py, wage_supplements.py, _due_note,
+    # ot_method_notes.py)
+    stated = {"s14", "supplements", "due", "due_monthly", "rest_saturday_night"}
     named = set(re.findall(r'"(\w+)"', text))
     industries = {i for t in legal_text().topics.values() for i in t["byIndustry"]} | {"general"}
     for rid in _USED:

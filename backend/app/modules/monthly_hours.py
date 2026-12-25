@@ -9,7 +9,8 @@ counts in proportion (user, 16.12.2026), not as a whole month and not left out:
     average              = Σ claimed hours ÷ Σ weight
 
 claim_share = the month's share inside the claim period (limitation window, by employed days).
-Overtime is averaged over the months that have overtime hours only.
+All three averages are over the same months, so the regular and the overtime hours add up to the total
+(user, 25.12.2026).
 See docs/skills/aggregator/SKILL.md §ממוצע שעות חודשי.
 """
 
@@ -53,9 +54,6 @@ def compute_monthly_hours_average(
     if result.weight_total > 0:
         result.avg_total_hours = result.total_hours / result.weight_total
         result.avg_regular_hours = result.regular_hours / result.weight_total
-    with_ot = [r for r in rows if r.ot_hours > 0]
-    result.ot_months = len(with_ot)
-    result.ot_weight_total = sum((r.weight for r in with_ot), Decimal("0"))
-    if result.ot_weight_total > 0:
-        result.avg_ot_hours = result.ot_hours / result.ot_weight_total
+        result.avg_ot_hours = result.ot_hours / result.weight_total
+    result.ot_months = sum(1 for r in rows if r.ot_hours > 0)
     return result

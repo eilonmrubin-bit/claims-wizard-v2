@@ -8,11 +8,12 @@ REST_AT_175 = {"agriculture", "gardening"}
 REST_AT_200 = {"metal_large"}
 
 
-def regular_day(industry: str | None) -> str:
-    """"8.4 שעות בשבוע של חמישה ימים, 8 שעות בשבוע של שישה ימים"; one day length by the order (wood, metal over 20 workers)."""
+def regular_day(industry: str | None, nine: bool = False) -> str:
+    """"8.4 שעות בשבוע של חמישה ימים, 8 שעות בשבוע של שישה ימים"; one day length by the order (wood, metal over 20 workers).
+    nine: the alternative calculation by a 9-hour day in a 5-day week."""
     if industry in EIGHT_HOUR_DAY:
         return "8 שעות"
-    return "8.4 שעות בשבוע של חמישה ימים, 8 שעות בשבוע של שישה ימים"
+    return f"{9 if nine else 8.4} שעות בשבוע של חמישה ימים, 8 שעות בשבוע של שישה ימים"
 
 
 def rest_lines(industry: str | None, shifts: list[dict]) -> list[str]:

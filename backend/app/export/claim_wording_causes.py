@@ -484,9 +484,12 @@ def _no_case_law(source: str) -> str:
 
 
 # ---------------------------------------------------------------- not paid at all / in part
-def nothing_paid(what: str, note: str) -> str:
-    return say(f"כאמור לעיל, לא שילמה הנתבעת לתובע כל תשלום עבור {what}{note}.",
-               f"כמפורט לעיל, לא שילמה לי הנתבעת כל תשלום עבור {what}{_mine(note)}.")
+def nothing_paid(what: str, note: str, known: bool = True) -> str:
+    """known: False while the sum the defendant deposited is a placeholder in the same cause (user,
+    25.12.2026): the word "כל" is left out, so the two sentences do not contradict."""
+    pay = "כל תשלום" if known else "תשלום"
+    return say(f"כאמור לעיל, לא שילמה הנתבעת לתובע {pay} עבור {what}{note}.",
+               f"כמפורט לעיל, לא שילמה לי הנתבעת {pay} עבור {what}{_mine(note)}.")
 
 
 def paid_in_part(what: str, note: str) -> str:
