@@ -18,8 +18,8 @@ AFFIDAVIT = {"document": "main", "verification": "physical", "language": "arabic
 # text that shows a value the program failed to write
 BROKEN_TEXT = re.compile(r"\bNone\b|\bnan\b|\binf\b|\bNaN\b|\{\w*\}|Decimal\(|(?<![\dא-ת.])-\d[\d,]*\.\d\d ₪")
 # the claim's "he" about a woman, next to the plaintiff's own name for herself
-MASCULINE = re.compile(r"(?<![א-ת])(?:התובע|לתובע|שהתובע|מהתובע)(?![א-ת])|(?<!עובד ש)(?<!עובד כאמור ש)טרם מלאו לו|ממנה כי ימשיך")
-RULING = re.compile(r"(?:סע\"ש|ע\"ע|ד\"מ) .*\d-\d\d")  # a ruling about another worker, in its own words
+MASCULINE = re.compile(r"(?<![א-ת])(?:התובע|לתובע|שהתובע|מהתובע)(?![א-ת])|(?<!עובד ש)טרם מלאו לו|ממנה כי ימשיך")
+RULING = re.compile(r"(?:סע\"ש|ע\"ע|ד\"מ) .*\d-\d\d|נער עובד כאמור")  # a ruling about another worker, in its own words
 
 
 def _rights(ssot: dict) -> dict[str, dict]:
