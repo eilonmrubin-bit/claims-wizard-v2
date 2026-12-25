@@ -169,7 +169,7 @@ def hours_facts(shifts: list, monthly_hours) -> dict[str, Decimal]:
             ot.add(sh.assigned_week)
     out = {"routine_ot": Decimal(int(bool(worked) and 2 * len(ot) >= len(worked))),
            "many_ot": Decimal(int(bool(worked) and total / len(worked) > MANY_OT_WEEKLY))}
-    weight = (monthly_hours.ot_weight_total if monthly_hours else None) or ZERO
+    weight = (monthly_hours.weight_total if monthly_hours and monthly_hours.ot_hours > 0 else None) or ZERO
     if weight > 0:
         tot = {k: ZERO for k in OT_RATE_FIELDS}
         for sh in shifts or []:

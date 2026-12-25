@@ -353,7 +353,7 @@ class SSOTInput:
 @dataclass
 class InputNormalization:
     """One rule by which an answer on the form decided another value (pipeline step 0a)."""
-    rule: str = ""  # metal_large | no_permit_no_payslips | sleeps_at_home
-    field: str = ""  # industry | claim_document.payslips | lodging_input
-    entered: Any = None  # lodging: how many periods were entered
+    rule: str = ""  # metal_large | no_permit_no_payslips | sleeps_at_home | future_end
+    field: str = ""  # industry | claim_document.payslips | lodging_input | employment_periods
+    entered: Any = None  # lodging: how many periods were entered; future_end: the date entered
     used: Any = None

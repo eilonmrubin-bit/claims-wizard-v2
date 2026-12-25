@@ -19,9 +19,10 @@ def test_regular_path_partial_first_and_last_month():
     assert res.weight_total == weight
     assert res.avg_total_hours == (Decimal("123.15") + Decimal("24.1") + 168 + 39 + 192 + 44 + Decimal("40.4")) / weight
     assert res.avg_regular_hours == (Decimal("123.15") + 168 + 192 + Decimal("40.4")) / weight
-    # overtime: only the months with overtime
+    # overtime: over the same months, so the two add up to the total
     assert res.ot_months == 3
-    assert res.avg_ot_hours == (Decimal("24.1") + 39 + 44) / (Decimal(20) / 31 + 2)
+    assert res.avg_ot_hours == (Decimal("24.1") + 39 + 44) / weight
+    assert abs(res.avg_regular_hours + res.avg_ot_hours - res.avg_total_hours) < Decimal("1e-20")
 
 
 def test_month_cut_by_limitation_counts_its_claimed_share():

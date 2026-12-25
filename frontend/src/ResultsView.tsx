@@ -48,6 +48,7 @@ import { EmploymentDetails } from './results/EmploymentDetails';
 import { DETAILED_EXCEL, ExcelExportButton } from './results/ExcelExportButton';
 import { AffidavitExportButton } from './results/AffidavitExportButton';
 import { ClaimExportButton } from './results/ClaimExportButton';
+import { ResultNotices } from './results/ResultNotices';
 import { SectionLabel } from './results/SectionLabel';
 import { LegalIndustryContext } from './legal/legalHelp';
 
@@ -81,6 +82,7 @@ interface ResultsViewProps {
     pattern_holidays?: { date: string; name: string; effective_period_id: string; pattern_hours: number }[];
     period_month_records?: PeriodMonthRecord[];
     month_aggregates?: MonthAggregate[];
+    input_normalizations?: { rule: string; entered?: unknown; used?: unknown }[];
     presentation?: PresentationData;
     input?: {
       case_metadata?: { case_name?: string };
@@ -384,6 +386,13 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
       {claim_summary?.per_right && claim_summary.per_right.length > 0 && (
         <div data-nav-label="פירוט זכויות" style={{ marginBottom: 24 }}><RightsTable rights={claim_summary.per_right} deductionResults={deduction_results} notDue={notDue} /></div>
       )}
+
+      <ResultNotices
+        input={ssot.input}
+        normalizations={ssot.input_normalizations}
+        filingDate={filingDate}
+        severanceClaimed={(claimFor('severance') ?? 0) > 0}
+      />
 
       {severanceMissingReason && (
         <Alert

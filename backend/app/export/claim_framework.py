@@ -167,6 +167,8 @@ class FrameworkSections:
                       and (c.rr.get("severance") or {}).get("path") != "contributions")
             if by_law:
                 out.append(claim_text("severance.by_law"))
+                if (c.rr.get("severance") or {}).get("section_3_presumption"):  # fired after 11 months
+                    out.append(claim_text("severance.near_year"))
             if c.termination == "resigned_as_fired" and by_law:
                 out.append(claim_text("severance.as_fired"))
             if ind == "construction":

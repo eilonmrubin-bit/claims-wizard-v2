@@ -301,9 +301,9 @@ SSOT.input {
 ```
 // הכללים שבהם תשובה אחת בטופס קבעה ערך אחר (PIPELINE.md שלב ⓪א). ריק = הקלט חושב כפי שהוזן.
 SSOT.input_normalizations: List<{
-  rule: "metal_large" | "no_permit_no_payslips" | "sleeps_at_home"
-  field: string                          // "industry" | "claim_document.payslips" | "lodging_input"
-  entered: any                           // מה הוזן (בלינה: מספר התקופות שהוזנו)
+  rule: "metal_large" | "no_permit_no_payslips" | "sleeps_at_home" | "future_end"
+  field: string                          // "industry" | "claim_document.payslips" | "lodging_input" | "employment_periods"
+  entered: any                           // מה הוזן (בלינה: מספר התקופות שהוזנו; בסיום עתידי: התאריך שהוזן)
   used: any                              // לפי מה חושב
 }>
 ```
@@ -908,7 +908,6 @@ SSOT.claim_summary: {
     avg_total_hours: decimal             // "כ-X שעות חודשיות"
     avg_regular_hours: decimal           // "מתוכם כ-Y שעות המזכות בשכר רגיל"
     ot_months: integer                   // חודשים עם שעות נוספות
-    ot_weight_total: decimal
     avg_ot_hours: decimal                // "בממוצע כ-Z שעות נוספות בחודש"
   }
 }

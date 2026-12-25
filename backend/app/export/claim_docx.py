@@ -1579,7 +1579,9 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, CauseSentenc
             fill(p, "ימי עבודה", f"{shifts:,}" if shifts else None)
         # The מת"ש reports exist only for a worker with a permit who got payslips (user, 10.12.2026)
         p = self.para_in(body, 'מעיון בדו"חות אגף המת"ש')
-        if p is not None and not (c.work_permit and c.payslips != "none"):
+        if p is not None and (not (c.work_permit and c.payslips != "none") or "section_26" in c.manual):
+            # nor beside the §26 cause, which says that the defendant's report is partial, the number
+            # of days included (WC.PARTIAL_REPORT; user, 25.12.2026)
             self.doc.remove(p)
         elif p is not None and c.barred():
             # the claim speaks of the part that is not time-barred only (user, 10.12.2026)
@@ -2724,12 +2726,14 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, CauseSentenc
             unpaid = [(rid, "הפרשות לפיצויים" if rid == "severance" else what, head) for rid, what, head in unpaid]
         if not unpaid:
             return
+        from .excel_appendix import mtsh_cited
         paren = f" {WC.FICTITIOUS_COMPONENT}" if self.payslip_component() else ""
         for rid, what, head in unpaid:
             h = dd.heading(head) if head else None
             if h is None:
                 continue
-            line = WC.nothing_paid(what, paren)
+            # the cause cites the fund's report with a sum still to be filled in: "כל" waits for it
+            line = WC.nothing_paid(what, paren, known=not (rid in ("severance", "pension") and mtsh_cited(c.s, rid)))
             nxt = dd.blocks[dd.blocks.index(h) + 1]
             t = ptext(nxt)
             if t.startswith("כאמור לעיל, לא שילמה הנתבעת") or t.startswith("הנתבעת לא שילמה לתובע"):

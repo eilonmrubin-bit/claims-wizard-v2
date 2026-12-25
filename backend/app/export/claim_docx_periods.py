@@ -85,10 +85,11 @@ class PeriodSections:
     # ------------------------------------------------------------------ §2
     def employment_gaps(self, p: ET.Element) -> None:
         """Employment with real gaps (user wording, 10.12.2026), after the employment paragraph:
-        'עקב [סיבת ההפסקה] הוצא התובע לחל"ת.' / 'בפועל, עבד התובע בשירות הנתבעת לסירוגין
+        'עקב [סיבת ההפסקה] הוצא התובע לחל"ת.' (more than half a year: 'חלה הפסקה בעבודתו של התובע.') / 'בפועל, עבד התובע בשירות הנתבעת לסירוגין
         (בעקבות [סיבת ההפסקה]) וזאת בתקופות שלהלן:' and the periods as items א., ב.
         The reason is a placeholder (user)."""
         from app.export.claim_docx import clone_para, first_rpr, q
+        from app.utils.employment_breaks import is_reset
         items = self.tl.gap_items()
         if not items:
             return
@@ -97,7 +98,11 @@ class PeriodSections:
         # numbered item like the user's sample ("5."), its periods א., ב. under it
         num = self.doc.starts("התובע, יליד")
         proto = num if num is not None and num.find(f"{q('pPr')}/{q('numPr')}") is not None else p
-        lead = clone_para(proto, [('עקב ', rpr), ("[סיבת ההפסקה]", rpr), (say(' הוצא התובע לחל"ת.', ' הוצאתי לחל"ת.'), rpr)])
+        # A break after which the seniority starts again is not a leave of the same work (user, 25.12.2026)
+        apart = any(is_reset(a[1], b[0]) for a, b in zip(self.tl.periods, self.tl.periods[1:]))
+        what = (say(" חלה הפסקה בעבודתו של התובע.", " חלה הפסקה בעבודתי.") if apart
+                else say(' הוצא התובע לחל"ת.', ' הוצאתי לחל"ת.'))
+        lead = clone_para(proto, [('עקב ', rpr), ("[סיבת ההפסקה]", rpr), (what, rpr)])
         # a separate paragraph, not a line break: a justified line before a break is stretched
         then = clone_para(p, [(f"בפועל, {W.WORKED} בשירות הנתבעת לסירוגין (בעקבות ", rpr), ("[סיבת ההפסקה]", rpr),
                               (") וזאת בתקופות שלהלן:", rpr)])
@@ -240,7 +245,7 @@ class PeriodSections:
         """("כ-122.4", ["שעות עבודתו המזכות בשכר בשיעור 125%: כ-37.98", ...]): the same average as the
         Excel's "ממוצע שעות חודשי" sheet, each rate's from layer 8; no items when there is one rate."""
         mh = self.c.monthly_hours()
-        avg, weight = float(mh.get("avg_ot_hours") or 0), float(mh.get("ot_weight_total") or 0)
+        avg, weight = float(mh.get("avg_ot_hours") or 0), float(mh.get("weight_total") or 0)
         if avg < 0.05 or weight <= 0:
             return "", []
         rates = []

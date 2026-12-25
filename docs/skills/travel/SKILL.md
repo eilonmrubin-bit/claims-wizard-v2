@@ -225,6 +225,12 @@ or the employment covers only a part of a calendar month, the month's formula is
 days, and dates after the last visit are commutes. Every other work date of the month is one ordinary
 commute day. No 2 × visits floor, and no visits that the period did not reach. A month that both cover wholly keeps the formula. Code: `split_monthly_lodging` in `modules/travel.py`.
 
+**Weekly lodging in a part of a week (user decision 25.12.2026):** when the lodging period covers only some of the block's
+work dates, the block's formula is not used. The dates inside the period are laid out as below, and only the departures and
+returns that fall inside them are travel days. Dates after the last visit and dates outside the period are ordinary commute days.
+A date that belongs to another weekly lodging period is laid out with that period. Example: lodging 07.01–14.01.2024, five work
+days a week: the week of Sunday 14.01 has 5 travel days (one of the lodging, four commutes), not 2. Code: `layout_cut_block`.
+
 ```python
 def assign_block_travel_days(block_dates, period) -> dict[date, int]:
     # block_dates: the block's distinct work dates, chronological

@@ -241,6 +241,11 @@ def _period_case(start: str, end: str, **kw) -> dict:
     return c
 
 
+def _born(c: dict, day: str) -> dict:
+    c["personal_details"].update(birth_date=day, birth_year=int(day[:4]))
+    return c
+
+
 def _long_day_case(start: str, end: str, **kw) -> dict:
     """A plain case with ten-hour days, so that there is overtime."""
     c = _period_case(start, end, **kw)
@@ -875,4 +880,32 @@ REGRESSION_CASES: list[dict] = [
     *(_period_case("2023-01-01", "2024-12-31", industry=ind, wage=50, wage_type="hourly", birth_year=1985, worked_on_holidays=worked,
                    name=f"1 May, {ind}, holidays worked {worked}")
       for ind in ("wood", "wood_large", "metal") for worked in (False, True)),
+    # 25.12.2026: two shifts with a short break around midnight are one work day. Neighbours: a gap of more
+    # than 3 hours, every kind of wage, averages of long nights
+    *({**_period_case("2024-01-07", "2024-06-30", wage=wage, wage_type=t, birth_year=1985,
+                      name=f"shifts around midnight, the second from {again}, {t}"),
+       "work_patterns": [{"id": "wp0", "start": "2024-01-07", "end": "2024-06-30", "pattern_type": "weekly_simple",
+                          "work_days": [0, 1, 2, 3], "default_shifts": [], "default_breaks": [],
+                          "per_day": {"0": {"shifts": [tr("15:00", "23:00")]}, "1": {"shifts": [tr(again, "07:00")]},
+                                      "2": {"shifts": [tr("15:00", "23:00")]}, "3": {"shifts": [tr(again, "07:00")]}}}]}
+      for wage, t in ((50, "hourly"), (400, "daily"), (400, "per_shift"), (9000, "monthly")) for again in ("01:00", "03:00")),
+    # weekly lodging that starts and ends inside a week and over month ends; then another lodging
+    *({**_period_case("2023-01-01", "2024-06-30", industry=ind, birth_year=1985, name=f"weekly lodging from {a} to {b}, {ind}"),
+       "lodging_input": {"periods": [
+           {"id": "l0", "start": a, "end": b, "pattern_type": "weekly", "cycle_weeks": 1, "visit_groups": [{"id": "v", "nights_per_visit": 4, "count": 1}]},
+           *([{"id": "l1", "start": "2024-01-17", "end": "2024-06-30", "pattern_type": then, "cycle_weeks": 1,
+               "visit_groups": [{"id": "w", "nights_per_visit": 2, "count": 1}]}] if then else [])]}}
+      for ind in ("construction", "general")
+      for a, b, then in (("2023-01-01", "2024-01-14", None), ("2023-03-08", "2024-01-16", "weekly"), ("2023-03-08", "2024-01-16", "monthly"))),
+    # a six-day worker who starts or ends in a week with a holiday on the eve of rest
+    *({**_period_case("2023-01-01", "2024-12-31", industry=ind, wage=50, wage_type="hourly", birth_year=1985,
+                      name=f"{len(days)} days a week, back at work on {back}, {ind}"),
+       "employment_periods": [{"id": "ep0", "start": "2023-01-01", "end": "2024-06-30"}, {"id": "ep1", "start": back, "end": "2024-12-31"}],
+       "work_patterns": [{"id": "wp0", "start": "2023-01-01", "end": "2024-12-31", "pattern_type": "weekly_simple", "work_days": days,
+                          "default_shifts": [tr("08:00", "15:00")], "default_breaks": []}]}
+      for ind in ("general", "construction") for days in ([0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5]) for back in ("2024-10-02", "2024-09-29")),
+    # a minor whose wage is below the industry's minimum, over the 18th birthday
+    *(_born(_period_case("2024-01-01", "2025-06-30", industry=ind, wage=wage, wage_type=t,
+                         name=f"a minor below the industry minimum, {ind}, {t}"), "2007-01-15")
+      for ind in ("construction", "cleaning") for wage, t in ((26, "hourly"), (210, "daily"), (4500, "monthly"))),
 ]

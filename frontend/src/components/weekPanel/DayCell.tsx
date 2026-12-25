@@ -11,7 +11,7 @@ import { PlusOutlined, EllipsisOutlined, EditOutlined } from '@ant-design/icons'
 import type { RestDay } from '../../types';
 import type { WeekEditor } from './useWeekEditor';
 import { dayMenu, joinMenus } from './menus';
-import { DAY_NAMES, dayWarnings, getStatusTag, isOvernightShift } from './weekUtils';
+import { DAY_NAMES, dayWarnings, getStatusTag, isOvernightShift, overlappingDays } from './weekUtils';
 
 interface DayCellProps {
   day: number;
@@ -34,6 +34,8 @@ export const DayCell: React.FC<DayCellProps> = ({ day, restDay, weekLabel, edito
   const isSource = copySourceDay === day;
   const isTarget = copiedDay !== null && day !== copySourceDay;
   const warn = active ? dayWarnings(data.shifts) : null;
+  const overlaps = !!warn && (warn.overlaps.length > 0
+    || overlappingDays(day, (d) => (isWorkDay(d) ? dayData(d).shifts : []), !weekLabel).length > 0);
   const title = `${weekLabel ? `${weekLabel}, ` : ''}יום ${DAY_NAMES[day]}`;
   const days = actionDays(day);
   const menu = joinMenus(dayMenu({
@@ -115,8 +117,8 @@ export const DayCell: React.FC<DayCellProps> = ({ day, restDay, weekLabel, edito
               <span className={`wp-tag ${statusTag === 'יום מנוחה' ? 'wp-tag-rest' : 'wp-tag-eve'}`}>{statusTag}</span>
             )}
             {isSource && <span className="wp-tag wp-tag-copied">הועתק</span>}
-            {warn && warn.overlaps.length > 0 && <span className="wp-tag wp-tag-warn">חפיפה</span>}
-            {warn && warn.overlaps.length === 0 && warn.fullDay.length > 0 && (
+            {overlaps && <span className="wp-tag wp-tag-warn">חפיפה</span>}
+            {warn && !overlaps && warn.fullDay.length > 0 && (
               <span className="wp-tag wp-tag-warn">24 שעות</span>
             )}
           </div>

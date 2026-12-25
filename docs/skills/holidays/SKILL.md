@@ -422,6 +422,10 @@ function getWeekTypeForHoliday(holiday_date):
   return 6 if days > 5 else 5
 ```
 
+**A week cut by the start or the end of the employment, or by a break (user decision 25.12.2026):** it goes by the nearest whole week,
+up to four weeks away (the later one first when two are as near). Otherwise a six-day worker's first or last week would
+count as a five-day one, and a holiday on the eve of rest would be lost. With no whole week near it, the days of the cut week itself.
+
 The pipeline builds this function from the daily records and passes it to the module.
 
 **CRITICAL:** Do NOT use a "dominant" or "average" week type for the year. Each holiday's eve-of-rest exclusion depends on the week type of **its own week**. A holiday in a 5-day week is excluded if it falls on eve-of-rest; the same holiday in a 6-day week would NOT be excluded.

@@ -590,7 +590,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
         # =====================================================================
 
         # Step 0a: Input normalization
-        ssot.input, ssot.input_normalizations = normalize_input(ssot.input)
+        ssot.input, ssot.input_normalizations = normalize_input(ssot.input, calculation_date or date.today())
 
         # Step 0: Pattern Translator
         if ssot.input.work_patterns:
@@ -969,11 +969,15 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 return bool(dr.shift_templates) or bool(dr.holiday_name) or bool(dr.holiday_eve_name)
 
             def get_week_type(d: date) -> WeekType:
+                """A week cut by the start or the end of the employment (or by a break) goes by the
+                nearest whole week, up to four weeks away (user, 25.12.2026)."""
                 sunday = d - timedelta(days=(d.weekday() + 1) % 7)
-                days = sum(
-                    1 for i in range(7)
-                    if (dr := daily_lookup.get(sunday + timedelta(days=i))) and is_pattern_work_day(dr)
-                )
+                week = own = [daily_lookup.get(sunday + timedelta(days=i)) for i in range(7)]
+                if not all(own):
+                    near = ([daily_lookup.get(sunday + timedelta(days=7 * k * side + i)) for i in range(7)]
+                            for k in range(1, 5) for side in (1, -1))
+                    week = next((w for w in near if all(w)), own)
+                days = max(sum(1 for dr in w if dr and is_pattern_work_day(dr)) for w in (own, week))
                 return WeekType.SIX_DAY if days > 5 else WeekType.FIVE_DAY
 
             def is_seven_day_week(d: date) -> bool:
