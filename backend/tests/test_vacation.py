@@ -732,3 +732,21 @@ def test_used_days_beyond_capacity_are_reported_not_negative():
     assert vac.grand_total_used_days == Decimal("18")
     assert vac.used_days_unallocated == Decimal("7")
     assert all(y.claimable_value >= 0 for y in vac.years)
+
+
+def test_a_calendar_year_wholly_inside_a_break_gives_no_vacation():
+    """0 work days ÷ 200 = no days; a share of 0 was read as "no share" and gave the full year's days
+    (found 25.12.2026; vacation/SKILL.md §Partial year)."""
+    from app.export.claim_docx import build_claim_docx_checked
+    from app.export.excel_appendix import build_appendix
+    from tests.qa_cases import _long_day_case
+    from tests.test_claim_consistency import _calc
+
+    for industry in ("general", "construction", "cleaning", "halls"):
+        case = _long_day_case("2018-01-01", "2023-11-15", industry=industry, birth_year=1985, filing_date="2024-06-01")
+        case["employment_periods"] = [{"id": "a", "start": "2018-01-01", "end": "2021-06-30"},
+                                      {"id": "b", "start": "2023-02-01", "end": "2023-11-15"}]
+        ssot = _calc(case)
+        gap = [y for y in ssot["rights_results"]["vacation"]["years"] if y["year"] == 2022]
+        assert all(float(y["entitled_days"]) == float(y["year_value"]) == 0 for y in gap), industry
+        assert build_appendix(ssot)[1] == [] and build_claim_docx_checked(ssot)[1] == [], industry

@@ -111,7 +111,10 @@ def segments(ctx, rid: str) -> list[tuple[date, date, float]]:
         # the waiting period and what is time-barred (severance SKILL, §Waiting Period)
         by_order = rr.get("path") == "contributions"
         part = rr.get("required_contributions" if by_order else "full_severance") or {}
-        monthly(part.get("base_monthly_detail"), "amount")
+        if rr.get("path") == "section_14_holds":  # what the deposits do not replace, month by month
+            monthly(rr.get("monthly_breakdown"), "claim_amount")
+        else:
+            monthly(part.get("base_monthly_detail"), "amount")
         lim = "general"  # the contributions of an employment short of a year lapse by month
         monthly((rr.get("short_period_contributions") or {}).get("base_monthly_detail"), "amount")
     # clip to the employment

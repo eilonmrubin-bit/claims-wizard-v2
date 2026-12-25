@@ -360,6 +360,13 @@ def _monthly_day_case(name: str, days: tuple, net: bool = False, absence: int | 
     return c
 
 
+def _supplements_case(industry: str, wage_type: str, wage: int, reason: str = "fired", spouse: str = "not_working", **kw) -> dict:
+    """Six and a half years with overtime, the family allowance claimed (where the order has one)."""
+    return _long_day_case("2018-01-01", "2024-06-30", industry=industry, wage=wage, wage_type=wage_type, birth_year=1985,
+                          termination_reason=reason, right_specific_inputs={"family_allowance": {"spouse_status": spouse}},
+                          name=kw.pop("name", f"wage supplements, {industry} {wage_type} {reason} {spouse}"), **kw)
+
+
 def _two_jobs_case(first: tuple, second: tuple, reason: str = "fired", **kw) -> dict:
     """Two employments at the same employer; with more than six months between them, not continuous."""
     c = _long_day_case(first[0], second[1], birth_year=1985, termination_reason=reason, **kw)
@@ -946,4 +953,44 @@ REGRESSION_CASES: list[dict] = [
          "salary_tiers": [{"id": "a", "start": "2023-01-01", "end": "2023-09-14", "amount": "10000", "type": "monthly", "net_or_gross": "gross"},
                           {"id": "b", "start": "2023-09-15", "end": "2024-06-30", "amount": "20000", "type": "monthly", "net_or_gross": "gross"}]}
       for reason in ("resigned", "fired")),
+    # 25.12.2026: the order's seniority bonus and family allowance in the wage of overtime, severance and
+    # pension. Every industry that has them, each wage type, contributions only, a woman; neighbours without
+    *(_supplements_case(ind, kind, wage, reason)
+      for ind in ("agriculture", "gardening", "cleaning", "metal", "metal_large", "garages", "halls")
+      for kind, wage in (("monthly", 7000), ("hourly", 45), ("daily", 420)) for reason in ("fired", "resigned")),
+    _supplements_case("garages", "monthly", 5900),
+    _supplements_case("agriculture", "daily", 420, spouse="working", gender="female"),
+    _supplements_case("agriculture", "monthly", 7000, spouse="none"),
+    {**_supplements_case("metal", "hourly", 50, name="wage supplements, the bonus not claimed"),
+     "right_toggles": {"seniority_bonus": {"enabled": False}}},
+    # 25.12.2026: limitation by the payment date. The window starts inside a month, before and after the
+    # summer of the year, on the 1st, in a break; every industry's recreation, a monthly cleaning worker
+    *(_long_day_case("2017-03-01", "2023-11-15", industry=ind, wage=45, wage_type="hourly", birth_year=1985, filing_date=filed,
+                     termination_reason=reason, name=f"limitation by payment date, {ind}, filed {filed}, {reason}")
+      for ind in ("general", "construction", "cleaning", "agriculture", "halls", "metal")
+      for filed, reason in (("2026-05-20", "fired"), ("2027-01-12", "resigned"))),
+    *(_long_day_case("2017-01-01", "2023-11-15", industry=ind, wage=9000, birth_year=1985, filing_date=filed,
+                     name=f"limitation by payment date, monthly, {ind}, filed {filed}")
+      for ind, filed in (("cleaning", "2026-12-20"), ("general", "2026-12-01"), ("construction", "2027-04-18"))),
+    {**_long_day_case("2018-01-01", "2023-11-15", wage=9000, birth_year=1985, filing_date="2026-12-20", name="limitation, the window starts in a break"),
+     "employment_periods": [{"id": "ep0", "start": "2018-01-01", "end": "2019-06-10"}, {"id": "ep1", "start": "2019-06-25", "end": "2023-11-15"}]},
+    # 25.12.2026: section 14 by the periods deposited for: part and whole, a wage that rose or fell, a
+    # month deposited in part, too little deposited, a short employment after a long break
+    *({**_long_day_case("2018-01-01", "2023-11-15", industry=ind, wage=9000, birth_year=1985, filing_date="2024-06-01",
+                        termination_reason=reason, name=f"section 14 by deposit periods, {ind}, {deposits}, {reason}"),
+       "deductions_input": {"severance": deposits},
+       "salary_tiers": [{"id": "a", "start": "2018-01-01", "end": "2020-12-31", "amount": first, "type": "monthly", "net_or_gross": "gross"},
+                        {"id": "b", "start": "2021-01-01", "end": "2023-11-15", "amount": "9000", "type": "monthly", "net_or_gross": "gross"}],
+       "right_specific_inputs": {"severance": {"deposit_periods": periods}}}
+      for ind in ("general", "construction", "cleaning", "agriculture", "metal")
+      for first, deposits, reason, periods in (
+          ("7000", "26000", "fired", [{"start": "2018-01-10", "end": "2020-12-31"}]),
+          ("10000", "9000", "resigned_as_fired", [{"start": "2022-01-01", "end": "2022-12-31"}, {"start": "2018-03-01", "end": "2018-05-15"}]),
+          ("7000", "1000", "fired", [{"start": "2018-01-01", "end": "2020-12-31"}]),
+          ("10000", "70000", "fired", [{"start": "2018-01-01", "end": "2020-12-31"}]))),
+    {**_long_day_case("2018-01-01", "2023-11-15", wage=9000, birth_year=1985, filing_date="2024-06-01",
+                      name="section 14 by deposit periods, a short employment after a long break"),
+     "employment_periods": [{"id": "ep0", "start": "2018-01-01", "end": "2021-06-30"}, {"id": "ep1", "start": "2023-02-01", "end": "2023-11-15"}],
+     "deductions_input": {"severance": "26000"},
+     "right_specific_inputs": {"severance": {"deposit_periods": [{"start": "2018-07-01", "end": "2020-12-31"}, {"start": "2023-08-01", "end": "2023-08-20"}]}}},
 ]

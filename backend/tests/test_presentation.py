@@ -207,7 +207,7 @@ class TestRecreation:
     def test_time_barred_year_has_no_group(self):
         sh = share_of({}, periods=((date(2015, 1, 1), date(2023, 12, 31)),))
         y = RecreationYearData(year_number=1, year_start=date(2015, 1, 1), year_end=date(2015, 12, 31),
-                               base_days=5, avg_scope=D(1), entitled_days=D(5), entitled_value=D(2090))
+                               base_days=5, avg_scope=D(1), entitled_days=D(5), entitled_value=D(2090), claimable_fraction=D(0))
         rp = recreation_lines(RecreationResult(entitled=True, years=[y]), sh, SSOTInput())
         assert rp.group("year:1") is None and rp.facts["days"] == 0
 

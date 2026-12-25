@@ -45,7 +45,7 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
     cleaning: 'ניקיון',
   };
 
-  const windowStart = generalWindow?.effective_window_start;
+  const windowStart = generalWindow?.claim_start;
   const monthStatus = (month: [number, number]) => monthClaimStatus(month, windowStart);
 
   // Get lodging description

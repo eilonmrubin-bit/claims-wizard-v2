@@ -1,18 +1,19 @@
 /**
- * "הדפס עם הנספחים": the final claim and the exhibits it cites, in one print job (user, 25.12.2026;
+ * "הדפס כתב תביעה": the final claim and the exhibits it cites, in one print job (user, 25.12.2026;
  * docs/skills/claim-export "הדפסה עם הנספחים"). Shown once the claim's file is in the exports folder.
  *
  * The server reads the claim's Word file as it was last saved and answers which exhibits it cites.
+ * Every exhibit is printed unless its mark is removed in the window.
  * Documents that are not in the program (payslips and so on) are attached here, for this print only.
  */
 import { useState } from 'react';
 import { Alert, Button, Checkbox, Modal, Upload } from 'antd';
-import { CheckOutlined, PaperClipOutlined, PrinterOutlined } from '@ant-design/icons';
+import { PaperClipOutlined, PrinterOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { HelpLabel } from '../components/Help';
 import { fieldHelp } from '../helpTexts';
 import { TRY_AGAIN, showError } from '../app/notify';
-import { missingExhibits, printPdf, readFiles, type Exhibit } from './printClaim';
+import { includedExhibits, missingExhibits, printPdf, readFiles, type Exhibit } from './printClaim';
 
 interface Plan {
   file_name: string;
@@ -48,6 +49,7 @@ export const PrintClaimButton: React.FC<Props> = ({ fileName, caseId, source }) 
   const [ssot, setSsot] = useState<object | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [files, setFiles] = useState<Record<string, File[]>>({});
+  const [excluded, setExcluded] = useState<string[]>([]);
   const [duplex, setDuplex] = useState(false);
 
   const open = async () => {
@@ -60,6 +62,7 @@ export const PrintClaimButton: React.FC<Props> = ({ fileName, caseId, source }) 
       setPlan(await r.json());
       setSsot(data);
       setFiles({});
+      setExcluded([]);
     } catch {
       showError(FAILED);
     } finally {
@@ -71,7 +74,8 @@ export const PrintClaimButton: React.FC<Props> = ({ fileName, caseId, source }) 
     setBusy(true);
     try {
       const r = await post('/export/print', {
-        ssot, case_id: caseId ?? undefined, file_name: fileName, duplex, files: await readFiles(files),
+        ssot, case_id: caseId ?? undefined, file_name: fileName, duplex,
+        letters: included.map((e) => e.letter), files: await readFiles(files, included),
       });
       if (!r) return;
       await printPdf(await r.blob());
@@ -83,14 +87,16 @@ export const PrintClaimButton: React.FC<Props> = ({ fileName, caseId, source }) 
     }
   };
 
-  const missing = plan ? missingExhibits(plan.exhibits, files) : [];
+  const exhibits = plan?.exhibits ?? [];
+  const included = includedExhibits(exhibits, excluded);
+  const missing = missingExhibits(included, files);
 
   return (
     <>
-      <Button icon={<PrinterOutlined />} loading={busy && !plan} onClick={open}>הדפס עם הנספחים</Button>
+      <Button icon={<PrinterOutlined />} loading={busy && !plan} onClick={open}>הדפס כתב תביעה</Button>
       <Modal
         open={!!plan}
-        title={<HelpLabel text="הדפסת כתב התביעה עם הנספחים" help={fieldHelp.claimPrint} />}
+        title={<HelpLabel text="הדפסת כתב התביעה" help={fieldHelp.claimPrint} />}
         okText="הדפס"
         cancelText="ביטול"
         confirmLoading={busy}
@@ -109,17 +115,27 @@ export const PrintClaimButton: React.FC<Props> = ({ fileName, caseId, source }) 
         {plan && (
           <>
             {plan.warnings.map((w) => <Alert key={w} type="warning" showIcon message={w} style={{ marginBottom: 12 }} />)}
-            <ol className="print-list" aria-label="סדר ההדפסה">
-              <li>
-                <b>כתב התביעה</b>
-                <span>{`נשמר ב-${dayjs(plan.saved_at).format('DD.MM.YYYY, HH:mm')}`}</span>
-                <CheckOutlined aria-label="יודפס" />
-              </li>
-              {plan.exhibits.map((e) => (
+            <p>{`כתב התביעה, כפי שנשמר ב-${dayjs(plan.saved_at).format('DD.MM.YYYY, HH:mm')}`}</p>
+            {exhibits.length > 1 && (
+              <Checkbox
+                checked={included.length === exhibits.length}
+                indeterminate={included.length > 0 && included.length < exhibits.length}
+                onChange={(c) => setExcluded(c.target.checked ? [] : exhibits.map((e) => e.letter))}
+              >
+                כל הנספחים
+              </Checkbox>
+            )}
+            <ol className="print-list" aria-label="הנספחים להדפסה" hidden={!exhibits.length}>
+              {exhibits.map((e) => (
                 <li key={e.letter}>
-                  <b>{`נספח ${e.letter}`}</b>
-                  <span>{e.title}</span>
-                  {e.from_appendix ? <CheckOutlined aria-label="יודפס" /> : (
+                  <Checkbox
+                    checked={!excluded.includes(e.letter)}
+                    onChange={(c) => setExcluded((prev) => (c.target.checked ? prev.filter((l) => l !== e.letter) : [...prev, e.letter]))}
+                  >
+                    <b>{`נספח ${e.letter}`}</b>
+                    <span>{e.title}</span>
+                  </Checkbox>
+                  {!e.from_appendix && !excluded.includes(e.letter) && (
                     <Upload
                       multiple
                       accept=".pdf,.docx,.doc,.jpg,.jpeg,.png"
@@ -138,7 +154,7 @@ export const PrintClaimButton: React.FC<Props> = ({ fileName, caseId, source }) 
               ))}
             </ol>
             <Checkbox checked={duplex} onChange={(e) => setDuplex(e.target.checked)}>
-              הדפסה דו-צדדית: כל נספח מתחיל בדף חדש
+              הדפסה דו-צדדית
             </Checkbox>
           </>
         )}

@@ -89,8 +89,9 @@ def _screen(ssot: dict, rid: str) -> tuple[float, float]:
     return sum(y["claimed"] for y in ssot["presentation"]["screen"][rid]["years"]), claimed
 
 
-def test_a_month_whose_days_all_precede_the_claim_period_is_not_claimed_on_the_screen():
-    """The claim period starts after the last day before a break: that month's part is 0."""
+def test_a_month_whose_days_all_precede_the_claim_period_is_claimed_whole_on_the_screen():
+    """The claim period starts after the last day before a break: the wage of that month was due at
+    its end, so the month is claimed whole (user, 25.12.2026; its part was 0 before)."""
     c = _long_day_case("2015-01-01", "2024-05-31", wage=30, wage_type="hourly", birth_year=1985, filing_date="2026-12-20")
     c["employment_periods"] = [{"id": "ep0", "start": "2015-01-01", "end": "2019-06-10"},
                                {"id": "ep1", "start": "2019-08-01", "end": "2024-05-31"}]
@@ -98,13 +99,13 @@ def test_a_month_whose_days_all_precede_the_claim_period_is_not_claimed_on_the_s
     share = {tuple(m["month"]): m["fraction"] for m in ssot["limitation_results"]["month_fractions"]["general"]}
     window = next(w for w in ssot["limitation_results"]["windows"] if w["type_id"] == "general")["effective_window_start"]
     first = (int(window[:4]), int(window[5:7]))
-    assert share.get(first) == 0
+    assert share.get(first) == 1
     for rid in ("overtime", "pension", "travel"):
         shown, claimed = _screen(ssot, rid)
         assert shown == pytest.approx(claimed, abs=0.01), rid
     # and the minimum-wage table of the claim starts with a month that is claimed
     rows = ssot["presentation"]["minimum_wages"]
-    assert rows and tuple(rows[0]["first"]) > first
+    assert rows and tuple(rows[0]["first"]) >= first
 
 
 def test_a_month_with_two_wages_is_claimed_once_on_the_screen():

@@ -16,6 +16,15 @@ describe('closeEmptyFields', () => {
     expect(input.right_specific_inputs?.vacation).toEqual({ deduct_used_days: false, used_days_total: null, used_days_order: 'oldest_first' });
     expect(input.claim_document).toEqual({ job_title: 'טייח', permit_deduction: null });
   });
+  it('drops deposit periods without dates and keeps the others', () => {
+    const row = { start: '2020-01-01', end: '2020-12-31' };
+    const run = (deposit_periods: unknown[]) =>
+      closeEmptyFields(form({ right_specific_inputs: { severance: { deposit_periods } } }));
+    expect(run([{ start: '', end: '' }, row])).toMatchObject({
+      input: { right_specific_inputs: { severance: { deposit_periods: [row] } } }, closed: [] });
+    expect(run([{ start: '', end: '' }]).closed).toEqual(['הפקדות לפיצויים רק בחלק מתקופת העבודה']);
+    expect(run([{ start: '2020-01-01', end: '' }]).input.right_specific_inputs?.severance.deposit_periods).toHaveLength(1);
+  });
   it('leaves the same form when nothing is empty', () => {
     const filled = form({
       right_specific_inputs: { vacation: { deduct_used_days: true, used_days_total: 3 } },

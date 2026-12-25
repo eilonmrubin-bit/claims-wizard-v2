@@ -133,6 +133,7 @@ class SeniorityBonusMonthDetail:
     base: Decimal = Decimal("0")  # hours / job scope / wage × scope / tariff × scope
     offset: Decimal = Decimal("0")  # tariff_gap: personal wage above the minimum (× scope)
     claim_amount: Decimal = Decimal("0")
+    full_month_value: Decimal = Decimal("0")  # the bonus of a full-time month (the base of other rights)
 
 
 @dataclass

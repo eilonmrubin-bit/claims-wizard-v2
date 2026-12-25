@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from ..utils.ot_pay import full_ot_and_rest_monthly_pay
 from ..utils.pmr_weights import compute_pmr_weights
+from ..utils.regular_wage import regular_monthly
 from ..utils.pension_eligibility import PensionEligibility, first_months_rate
 from ..ssot import (
     PensionResult,
@@ -120,7 +121,9 @@ def compute_pension(
         if m not in months_data:
             months_data[m] = Decimal("0")
         weight = weights[(pmr.effective_period_id, m)]
-        months_data[m] += (pmr.salary_monthly or Decimal("0")) * weight
+        # with the order's seniority bonus and family allowance (SKILL §Salary Basis); the cleaning
+        # order's own addition covers the seniority bonus below
+        months_data[m] += (pmr.salary_monthly if industry == "cleaning" else regular_monthly(pmr)) * weight
 
     result_months = []
     grand_total = Decimal("0")

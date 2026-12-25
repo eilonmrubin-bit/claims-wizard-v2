@@ -580,6 +580,8 @@ Map<right_id, limitation_type_id>
 |-----|------|-------|
 | `name` | string | שם הענף בעברית |
 | `waiting_period` | bool | האם יש שנת המתנה (ניקיון: false) |
+| `payment_months` | [int, int] | החודשים שבהם משתלמת ההבראה, לצורך ההתיישנות (ברירת מחדל: יוני עד ספטמבר; אולמות: אוגוסט) |
+| `hourly_paid_monthly` | bool | לעובד בשכר שעתי ההבראה משתלמת מדי חודש (ניקיון, סעיף 11(ה) לצו) |
 | `seniority_basis` | string | `industry` = ותק ענפי קודם נספר (בניין); `employer` = רק ותק אצל המעסיק |
 
 ### כללים

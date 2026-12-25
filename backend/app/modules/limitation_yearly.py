@@ -5,7 +5,7 @@ year's claimed part, for display, on the result it is given (a copy).
 """
 
 from calendar import monthrange
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from ..ssot import RightLimitationResult
@@ -15,7 +15,7 @@ from .vacation import apply_used_days
 
 
 def limit_holidays(holidays, scope: Scope, employment_periods, pmrs) -> RightLimitationResult:
-    """Each holiday by its date; the election day by the year's employed days in the window."""
+    """Each holiday by its date; the election day whole when he worked in the year inside the window."""
     claimable_dur, excluded_dur = scope.durations()
 
     # full_amount is ALWAYS grand_total_claim (before limitation)
@@ -40,9 +40,8 @@ def limit_holidays(holidays, scope: Scope, employment_periods, pmrs) -> RightLim
             year_start = date(year_result.year, 1, 1)
             year_end = date(year_result.year, 12, 31)
             if year_start <= scope.filing_date and year_end >= scope.window_start:
-                # A year cut by limitation: the choice day is claimed in proportion to
-                # the employed days of that year inside the window (user decision
-                # 09.12.2026), at its full value (highest daily salary of the year).
+                # The choice day could be taken until the end of the year, so it is claimed whole
+                # when he worked in that year inside the window (user decision 25.12.2026)
                 employed_in_year = 0
                 employed_in_window = 0
                 for ep in employment_periods:
@@ -66,15 +65,14 @@ def limit_holidays(holidays, scope: Scope, employment_periods, pmrs) -> RightLim
                     ]
                     if in_window:
                         day_value = max(in_window)
-                if employed_in_year > 0:
-                    claimable_amount += (day_value
-                                         * Decimal(employed_in_window) / Decimal(employed_in_year))
+                if employed_in_window > 0:
+                    claimable_amount += day_value
         # Temporary worker's monthly pay instead of holidays (agriculture /
-        # gardening): monthly, boundary month split like pension
+        # gardening): monthly, like pension
         if year_result.temp_pay_months:
             temp_claimable, _, _ = filter_monthly_results(
                 {t.month: t.amount for t in year_result.temp_pay_months},
-                scope.window_start, scope.filing_date,
+                scope.wage_start, scope.filing_date,
                 employed_ranges=scope.employed_ranges,
             )
             claimable_amount += temp_claimable
@@ -94,20 +92,24 @@ def limit_holidays(holidays, scope: Scope, employment_periods, pmrs) -> RightLim
 
 
 def limit_recreation(recreation, scope: Scope) -> RightLimitationResult:
-    """General limitation, per employment year."""
+    """General limitation, by the date the year's recreation was due (recreation/SKILL.md §Payment
+    Date): a year due inside the window is claimed whole, one due before it is time-barred. Paid by
+    the month (cleaning, hourly wage): the year's months from the window's boundary month."""
     full_amount = recreation.grand_total_value
 
-    # Recreation uses general limitation, per employment year
-    # A year split by the window boundary is included proportionally
-    # (limitation/SKILL.md §Filtering Results)
     claimable_amount = Decimal("0")
     for year_data in recreation.years:
         if not year_data.year_end:
             continue
         year_start = year_data.year_start or year_data.year_end
+        due = year_data.payment_due
+        if due is None:
+            claim_start = scope.wage_start
+        else:
+            claim_start = year_start if due >= scope.window_start else year_data.year_end + timedelta(days=1)
         filtered = filter_period_by_window(
             year_start, year_data.year_end, year_data.entitled_value,
-            scope.window_start, scope.filing_date, scope.employed_ranges,
+            claim_start, scope.filing_date, scope.employed_ranges,
         )
         claimable_amount += filtered.claimable_amount
         # Display only: the year's claimed part
@@ -117,7 +119,7 @@ def limit_recreation(recreation, scope: Scope) -> RightLimitationResult:
     if recreation.temp_pay_months:
         temp_claimable, _, _ = filter_monthly_results(
             {t.month: t.amount for t in recreation.temp_pay_months},
-            scope.window_start, scope.filing_date,
+            scope.wage_start, scope.filing_date,
             employed_ranges=scope.employed_ranges,
         )
         claimable_amount += temp_claimable

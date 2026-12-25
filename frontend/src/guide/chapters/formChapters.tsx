@@ -5,6 +5,7 @@
  */
 import { GuideLink, RefLink } from '../RefLink';
 import { TermLink } from '../terms';
+import { depositPeriodsTopic } from './depositPeriodsTopic';
 import { Topic } from '../Topic';
 import ShortcutTable from '../../components/ShortcutTable';
 import { SHORTCUT_GROUPS } from '../../components/shortcuts';
@@ -315,7 +316,7 @@ export const FORM_CHAPTERS: GuideChapter[] = [
           <p>
             <b>תוספת ותק</b> לפי הצו: במתכת 0.5% מהשכר ששולם לכל שנת ותק (עד 30 שנה); במוסכים 1% משכר התעריף של דרגה 1
             (1,485 ₪) לכל שנת ותק (עד 30 שנה), ונתבע רק מה שהשכר ששולם מעל שכר המינימום לא כיסה; בחקלאות ובגננות 17.50 ₪
-            לחודש לכל שנת ותק משנה שנייה (עד 13 שנים), לפי היקף המשרה.
+            לחודש לכל שנת ותק משנה שנייה (עד 13 שנים), לפי היקף המשרה. תוספת הוותק ותוספת המשפחה נכללות גם בשכר שלפיו מחושבים שעות נוספות, פיצויי פיטורים ופנסיה.
           </p>
           <p>
             בחקלאות ובגננות נתבעים גם <b>מענק שנתי</b> (4 ₪ ליום עבודה; בשכר חודשי, מחצית השכר בשנה), <b>דמי כלכלה</b> (4 ₪ ליום עבודה)
@@ -458,6 +459,7 @@ export const FORM_CHAPTERS: GuideChapter[] = [
           מתיישנים חודש בחודשו. כשהעובד התפטר נתבעות רק ההפרשות לפי הצו, ולכן גם כאן מזינים רק את ההפקדות בתקופה שלא
           התיישנה.
         </p>
+        {depositPeriodsTopic}
       </>
     ),
   },

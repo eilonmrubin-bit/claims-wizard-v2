@@ -701,7 +701,9 @@ Each pipeline stage must be independently testable with known inputs → expecte
 ## Reference: Rate Calculation Formulas
 
 ```
-hourly_wage = SSOT.period_month_records[shift.effective_period_id, shift.month].salary_hourly
+hourly_wage = regular_hourly(SSOT.period_month_records[shift.effective_period_id, shift.month])
+              // salary_hourly + the order's seniority bonus and family allowance ÷ salary_month_hours
+              // (law §18; user decision 25.12.2026, seniority-bonus/SKILL.md §In the base of other rights)
 
 For each hour in a shift:
   tier = 0 | 1 | 2  (from stages 5-6)
