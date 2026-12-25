@@ -13,9 +13,12 @@ from typing import Any
 from .questionnaire_format import by_id, check_answers
 from .questionnaire_import import build_input
 from .questionnaire_inbox import InboxError
-from .questionnaire_sync import _leaves, _put, _snap
+from .questionnaire_sync import _put, _snap, leaves
 
 NOTES = ("case_metadata", "notes")
+# What the form itself writes into a new client (frontend helpers.createEmptyInput): not a detail
+# that somebody filled in, so an answer takes its place
+FORM_DEFAULTS = {("termination_reason",): "fired", ("claim_document", "no_employment_notice"): True}
 
 
 def _empty(value: Any) -> bool:
@@ -34,7 +37,10 @@ def _implausible(question: str, value: Any) -> bool:
 
 def _get(target: Any, path: tuple) -> Any:
     for k in path:
-        target = target.get(k) if isinstance(target, dict) else None
+        if isinstance(k, int):
+            target = target[k] if isinstance(target, list) and k < len(target) else None
+        else:
+            target = target.get(k) if isinstance(target, dict) else None
     return target
 
 
@@ -61,8 +67,7 @@ def enter(client: dict[str, Any], question: str, value: Any) -> dict[str, Any]:
     before, after = build_input(base), build_input(entered)
 
     updated = copy.deepcopy(client)
-    for path, new in _leaves({k: v for k, v in before.items() if k != "intake"},
-                             {k: v for k, v in after.items() if k != "intake"}):
+    for path, new in leaves(before, after, client):
         current = _get(client, path)
         if path == NOTES:                        # the notes are a list of lines: only add the new ones
             known = _get(before, NOTES).split("\n")
@@ -70,7 +75,7 @@ def enter(client: dict[str, Any], question: str, value: Any) -> dict[str, Any]:
             new = "\n".join([*([current] if current else []), *lines])
         elif path[0] == "right_toggles" and current not in (_get(before, path), new):
             continue                             # the user's own choice of rights stays
-        elif not _empty(current) and current not in (_get(before, path), new):
+        elif not _empty(current) and current not in (_get(before, path), new, FORM_DEFAULTS.get(path)):
             raise InboxError("הפרט הזה כבר מולא בטופס ולא הוחלף. אפשר לשנות אותו בסעיף עצמו.")
         _put(updated, path, new)
 

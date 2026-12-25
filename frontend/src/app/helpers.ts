@@ -335,5 +335,7 @@ export const normalizeInput = (raw: unknown): SSOTInput => {
   for (const k of Object.keys(empty)) {
     out[k] = fillDefaults(raw[k], empty[k], descriptive.includes(k));
   }
+  // null = the user emptied the date; only a client that never had one gets the default
+  if (raw.filing_date === null) out.filing_date = null;
   return out as unknown as SSOTInput;
 };

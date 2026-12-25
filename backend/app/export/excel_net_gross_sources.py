@@ -14,6 +14,7 @@ from openpyxl.drawing.image import Image as XlImage
 from openpyxl.styles import Alignment
 from openpyxl.worksheet.pagebreak import Break
 
+from .claim_grammar import feminine_text
 from .layout import A_RIGHT, F_BOLD, F_BODY, F_LINK, F_NOTE, F_TITLE, Ctx, setup_print
 from .net_gross import pct
 from .normative_sources import Doc, claim_years, group_number, group_title, year_refs
@@ -242,6 +243,7 @@ def build_sources_sheet(wb, ctx: Ctx, rows, docs: list[Doc], ot: tuple[bool, boo
             values.append(f"לשנת המס {y} לא צורף לוח ניכויים של רשות המסים; הערכים שלעיל הם הערכים שפורסמו "
                           "לשנה זו.")
         for line in values:
+            line = feminine_text(line) if ctx.female else line
             _text(ws, r, "•  " + line, F_BODY, _lines_height(line))
             r += 1
     r += 1
@@ -249,6 +251,7 @@ def build_sources_sheet(wb, ctx: Ctx, rows, docs: list[Doc], ot: tuple[bool, boo
         for title, text, rulings in ((BASE_TITLE, base_text(ot), BASE_RULINGS), (PROOF_TITLE, PROOF_TEXT, PROOF_RULINGS)):
             _text(ws, r, title, F_BOLD, 22)
             r += 1
+            text = feminine_text(text) if ctx.female else text  # our own words; the rulings below are verbatim
             _text(ws, r, text, F_BODY, _lines_height(text))
             r += 1
             for ruling in rulings:

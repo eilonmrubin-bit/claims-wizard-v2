@@ -305,7 +305,7 @@ export interface SSOTInput {
   /** Certified construction foreman (training fund, construction only) */
   is_construction_foreman?: boolean;
   is_cleaning_supervisor?: boolean;
-  filing_date?: string;
+  filing_date?: string | null;
   /** Worked on holidays that fell on pattern work days (default false since 12.12.2026) */
   worked_on_holidays?: boolean;
   /** The holidays he worked, one by one (user, 24.12.2026). Missing = all or none, by worked_on_holidays */

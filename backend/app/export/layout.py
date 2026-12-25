@@ -57,18 +57,20 @@ FMT_MONTH = '[$-40D]mmmm yyyy'
 
 TERMINATION = {"fired": "פוטר", "resigned_as_fired": "התפטר בדין מפוטר", "resigned": "התפטר", "other_stop": "הפסקת העבודה"}
 INDUSTRY = {"general": "כללי", "construction": "בניין", "cleaning": "ניקיון", "agriculture": "חקלאות", "metal": "מתכת, חשמל ואלקטרוניקה", "wood": "עץ (עד 20 עובדים)", "wood_large": "עץ (מעל 20 עובדים)", "garages": "מוסכים", "gardening": "גננות ונוי", "halls": "אולמות וגני אירועים", "metal_large": "מתכת (מעל 20 עובדים)"}
+RECREATION_VALUE_2026 = date(2026, 7, 1)  # the day value that LEGAL_TEXT's recreation rule [value] cites
 # right_id -> topic in docs/legal/LEGAL_TEXT.md
 RIGHT_TOPIC = {"salary_completion": "salary", "meal_allowance": "meal_allowance"}
 
 
-def legal_line(topic: str, industry: str | None) -> str | None:
-    """'הזכות מחושבת מכוח: <sources>.' for a topic and industry; None when the map has none."""
+def legal_line(topic: str, industry: str | None, skip: set[str] = frozenset()) -> str | None:
+    """'הזכות מחושבת מכוח: <sources>.' for a topic and industry; None when the map has none.
+    skip: the general rules that nothing in the claim period used."""
     t = legal_text().topics.get(topic)
     if not t:
         return None
     extra = t["byIndustry"].get(industry or "general") or []
     keys = {x["key"] for x in extra}
-    items = [x for x in t["general"] if x["key"] not in keys] + extra
+    items = [x for x in t["general"] if x["key"] not in keys and x["key"] not in skip] + extra
     # Sections of the same statute or order are listed together: "סעיפים 2(א), 16(א) לחוק ..."
     laws: dict[str, list[str]] = {}
     for x in items:
@@ -88,6 +90,21 @@ def legal_line(topic: str, industry: str | None) -> str | None:
             word = "" if secs[0].startswith("תקנה") else ("סעיפים " if many else "סעיף ")
             out.append(f"{word}{', '.join(secs)} ל{law}")
     return f"הזכות מחושבת מכוח: {'; '.join(out)}." if out else None
+
+
+def unused_rules(rid: str, ctx: "Ctx") -> set[str]:
+    """The general rules of a right that no claimed row used: the youth hours of an adult, and the
+    recreation day's value from 1.7.2026 in a claim that ends before it."""
+    def claimed(month) -> bool:
+        return ctx.keep_expired or ctx.frac(*month_bounds(month)) > 0
+    if rid == "overtime":
+        young = any(is_youth_shift(sh) and claimed(shift_month(sh)) for sh in ctx.s.get("shifts") or [])
+        return set() if young else {"youth"}
+    if rid == "recreation":
+        years = (ctx.s["rights_results"].get("recreation") or {}).get("years") or []
+        late = any(d(sg["segment_end"]) >= RECREATION_VALUE_2026 for y in years for sg in y["segments"])
+        return set() if late else {"value"}
+    return set()
 
 
 def legal_rule(topic: str, key: str) -> str | None:
@@ -220,7 +237,7 @@ class RightSheet:
         lines = list(method)
         # The law or order the right is calculated under (user, 12.12.2026)
         rid = self.ctx.current_right
-        law = legal_line(RIGHT_TOPIC.get(rid, rid), self.ctx.inp.get("industry")) if rid else None
+        law = legal_line(RIGHT_TOPIC.get(rid, rid), self.ctx.inp.get("industry"), unused_rules(rid, self.ctx)) if rid else None
         if law:
             lines.append(law)
         # Vacation: the limitation rule and its source too (user, 12.12.2026; verified in Nevo 11.12)

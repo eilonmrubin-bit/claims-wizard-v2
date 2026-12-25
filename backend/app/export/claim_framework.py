@@ -389,7 +389,11 @@ class FrameworkSections:
                                 basis=_basis(ind), minimum=claim_text("vacation.minimum"))]
         else:
             parts = [claim_text("vacation.general")]
-        parts.append(claim_text(f"vacation.days.{week}" if week else "vacation.days", when=self._fw_when(), days=per))
+        # vacation has its own limitation: said only when a year of the vacation itself is cut
+        cut = any(y.get("claimable_fraction") is not None and float(y["claimable_fraction"]) < 1
+                  for y in c.rr["vacation"]["years"])
+        parts.append(claim_text(f"vacation.days.{week}" if week else "vacation.days", days=per,
+                                when=claim_text("entitled_when.barred" if cut else "entitled_when.all")))
         # Youth Labour Law §27 (user, 24.12.2026): only when it gave more days in a claimed year
         young = [y for y in vac if y.get("youth_days")]
         if young:

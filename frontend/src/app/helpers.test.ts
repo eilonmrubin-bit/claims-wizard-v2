@@ -33,3 +33,12 @@ describe('new-client defaults', () => {
     expect(loaded.claim_document?.manual_items).toBeUndefined();
   });
 });
+
+describe('the filing date', () => {
+  it('a cleared date stays empty when the client is opened again', () => {
+    expect(normalizeInput({ filing_date: null }).filing_date).toBeNull();
+  });
+  it('an old client without the field gets the default', () => {
+    expect(normalizeInput({}).filing_date).toBe(createEmptyInput().filing_date);
+  });
+});
