@@ -131,6 +131,28 @@ def save_export(content: bytes, file_name: str, fingerprint: str, folder: Path,
 
 
 _OWNERS = "__owners__"   # exports index: owner ("<case id>|<kind>") -> path of its file
+_MADE_FROM = "__made_from__"  # exports index: path -> key of the client's input it was made from
+
+
+def note_made_from(path: Path, key: str | None) -> None:
+    """Remember the input an exported file was made from (calc_fingerprint.input_key), so that the
+    claim is printed with the appendix of the same data."""
+    index = _read_index()
+    made = index.get(_MADE_FROM) if isinstance(index.get(_MADE_FROM), dict) else {}
+    index[_MADE_FROM] = {**made, str(path).lower(): key}
+    _write_index(index)
+
+
+def made_from(path: Path) -> str | None:
+    made = _read_index().get(_MADE_FROM)
+    return made.get(str(path).lower()) if isinstance(made, dict) else None
+
+
+def owned_export(case_id: str, kind: str) -> Path | None:
+    """The client's file of this kind ("claim", "appendix"), when it is in the exports folder."""
+    owners = _read_index().get(_OWNERS)
+    path = owners.get(f"{case_id}|{kind}") if case_id and isinstance(owners, dict) else None
+    return Path(path) if path and Path(path).is_file() else None
 
 
 def save_and_open(content: bytes, file_name: str, fingerprint: str, owner: str | None = None) -> tuple[Path, str] | None:

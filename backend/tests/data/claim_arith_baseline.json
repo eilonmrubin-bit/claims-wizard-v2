@@ -121,7 +121,6 @@
   "FrameworkSections._fw_pension": 2,
   "FrameworkSections._fw_pension_start": 1,
   "FrameworkSections._fw_per_year": 1,
-  "FrameworkSections._fw_shift_flags": 1,
   "FrameworkSections.framework_texts": 3,
   "_pct": 1
  },
@@ -275,7 +274,15 @@
   "meal_docs": 1,
   "note_refs": 3
  },
+ "office_pdf.py": {},
  "ot_method_notes.py": {},
+ "overtime_orders.py": {},
+ "print_bundle.py": {
+  "_attach": 9,
+  "_flatten_annotations": 13,
+  "_image_pdf": 3,
+  "cited_letters": 1
+ },
  "rights.py": {
   "_recreation_temp_only": 4,
   "_sheet_allowance": 7,

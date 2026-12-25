@@ -9,7 +9,14 @@ import { EXPORT_SAVED } from './exportDelivery';
 import { showError } from '../app/notify';
 import { DriveSaveButton } from './DriveSaveButton';
 
-export const ShowInFolderButton: React.FC<{ fileName: string; caseId?: string | null }> = ({ fileName, caseId }) => {
+interface Props {
+  fileName: string;
+  caseId?: string | null;
+  /** More buttons for a file that exists, by its saved name (the claim: print with the exhibits) */
+  extra?: (saved: string) => React.ReactNode;
+}
+
+export const ShowInFolderButton: React.FC<Props> = ({ fileName, caseId, extra }) => {
   const [saved, setSaved] = useState<string | null>(null);
 
   useEffect(() => {
@@ -45,6 +52,7 @@ export const ShowInFolderButton: React.FC<{ fileName: string; caseId?: string | 
     <>
       <Button icon={<FolderOpenOutlined />} onClick={show}>הצג בתיקייה</Button>
       {caseId && <DriveSaveButton fileName={saved} caseId={caseId} />}
+      {extra?.(saved)}
     </>
   );
 };
