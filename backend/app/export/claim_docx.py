@@ -47,7 +47,7 @@ from app.export import claim_wording as W, claim_wording_causes as WC, claim_wor
 from app.export import claim_delay
 from app.export.section_14 import deduction_label
 from app.export.wage_supplements import wage_parts
-from app.export import claim_facts_style, claim_ot_wage, claim_travel, claim_xrefs
+from app.export import claim_facts_style, claim_ot_wage, claim_pages, claim_travel, claim_xrefs
 from app.export.claim_grammar import apply_gender
 from app.export.claim_highlight import _add_highlight, highlight_placeholders  # noqa: F401
 from app.export.claim_style import STYLE_FIXES
@@ -1552,6 +1552,15 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
                  else "חוק שכר מינימום, התשמ\"ז-1987")
             table.insert(idx + k, tr)
         table.remove(proto)
+        # the template's second column cuts "החודשים" in two (Word, 25.12.2026)
+        widths = ("1740", "1800", "2148", "2148")
+        cells = [tr.findall(q("tc")) for tr in table.findall(q("tr"))]
+        if all(len(row) == len(widths) for row in cells):
+            for grid in table.findall(f"{q('tblGrid')}/{q('gridCol')}"):
+                grid.set(q("w"), widths[list(table.find(q("tblGrid"))).index(grid)])
+            for row in cells:
+                for tc, w in zip(row, widths):
+                    tc.find(f"{q('tcPr')}/{q('tcW')}").set(q("w"), w)
 
     def fact_text(self, label: str, value: str | None) -> None:
         """A whole-paragraph placeholder ([label]) filled with free text; each line = paragraph."""
@@ -2447,8 +2456,16 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
             fill(p, "שנות עבודה", num(c.years))
             fill(p, "ימי חג בתקופה", num(considered + elections))
             fill(p, "ימי חג שנפלו", str(fell_count))
+        # a monthly wage holds the holidays, and only the election day is claimed (metal, construction)
+        only_election = elections > 0 and considered == 0 and any(
+            x.get("in_monthly_wage") for y in per_year for x in y["holidays"])
+        if only_election:
+            total = next((p for p in body if f"ל-{num(elections)} ימי חג" in ptext(p)
+                          and "בשנה" not in ptext(p)), None)
+            if total is not None:
+                self.doc.insert_after(total, [self.item(WC.ONLY_ELECTION_DAY)])
         self.fix_scope_paras(body)
-        self.holidays_basis(body)
+        self.holidays_basis(body, only_election)
         p = self.para_in(body, "התובע עבד [ימי עבודה בשבוע]")
         avg = self.holiday_days_sentence()
         if p is not None and avg:
@@ -2471,7 +2488,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
         if p104 is not None:
             # the days counted above less those on the rest days: 68 - 15 = 53 (Yasser)
             due = int(L8.fact(rp, "due"))
-            self._set_text(p104, self.holidays_check_sentence(per_year, due))
+            self._set_text(p104, self.holidays_check_sentence(per_year, due, only_election))
             tbl = self.holidays_table(per_year)
             if tbl is not None:
                 self._set_text(p104, ptext(p104)[:-1] + ", ואלה הם:")
@@ -3725,6 +3742,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
         claim_xrefs.apply(self)  # every back-reference by substance (user, 21.12.2026)
         emphasize_appendix_refs(self.doc.root)
         highlight_placeholders(self.doc.root)
+        claim_pages.paginate(self.doc.body)
         return self.package()
 
     def package(self, numbering: Callable[[bytes], bytes] | None = None) -> bytes:

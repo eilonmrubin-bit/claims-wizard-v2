@@ -137,7 +137,7 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
           <div>{help.body}</div>
           {help.example && (
             <div className="help-example">
-              <span className="help-example-label">לדוגמה: </span>
+              <span className="help-example-label">לדוגמא: </span>
               {help.example}
             </div>
           )}

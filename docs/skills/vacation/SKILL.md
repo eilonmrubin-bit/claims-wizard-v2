@@ -69,7 +69,7 @@ For the first calendar year of employment: seniority_months_at_jan1 = prior_seni
 
 For each subsequent year: add the months worked in all prior calendar years at this employer (general/agriculture) or total industry (construction/cleaning).
 
-Gaps in employment: months not worked do not count toward seniority.
+Gaps in employment: months not worked do not count toward seniority. Nor does a first or last month without a single pattern work day (employment from Saturday, 31.8).
 
 **Break longer than 6 months** (user decision 10.12.2026, seniority/SKILL.md §Break Between Employment Periods): seniority at this employer resets to 0 at the start of the next period, so the two periods can have different seniority. General and agriculture (and the statutory floor in every industry) count `employer_seniority_cumulative`; in a calendar year that contains a reset, the part before the reset keeps the seniority at Jan 1 and the part from the reset on starts at employer seniority 1; the two parts are weighted by their actual work days. With no work in that year before the reset, the whole year starts at 1. The next year counts only the months from the reset on. Construction industry seniority is not reset.
 
@@ -96,7 +96,7 @@ Work days per week determine week type (user decision 10.12.2026, same rule as h
 
 Not "includes Friday": the rest day can be Friday or Sunday (a Sat–Thu worker works 6 days without Friday; a Mon–Fri worker works 5 days with Friday). Weekly patterns: the pattern's work days; cyclic/statistical patterns: the days actually worked that week. A week belongs to year Y when its Sunday falls in Y.
 
-**Break weeks and cut weeks** (user decision 25.12.2026, "רובו ככולו"): a week wholly inside a break in the employment is not counted at all. A week cut by the start, a break or the end of the employment goes by most of the year's whole weeks (as many of each = 6-day); a year without a whole week: by the week's own work days. Whole weeks keep their own type, so a real change of pattern still splits the year.
+**Break weeks and cut weeks** (user decision 25.12.2026, "רובו ככולו"): a week wholly inside a break in the employment is not counted at all. A week cut by the start, a break or the end of the employment goes by most of the year's whole weeks (as many of each = 6-day); a year without a whole week: by the week's own work days. Whole weeks keep their own type, so a real change of pattern still splits the year. The break is the employment's: a pattern entered over it is cut to the employment first. The week in which the employment began is a week of the year even when its Sunday is before the first day (25.12.2026).
 
 When patterns change mid-year, count weeks:
 ```
@@ -144,7 +144,7 @@ A full calendar year with fewer than 200 work days (e.g. 3 days a week) is now p
 
 **§Five-Day Week** (user decision 22.12.2026, after Nevo: ע"ע (ארצי) 44382-04-13 מנצור §21(ו), obiter): 200 and 240 were set for a six-day week. In a week of exactly five work days they are reduced by a sixth: 166⅔ and 200. A week of four days or fewer keeps 200 / 240 (the rulings differ; user: "רק ל-5 ימים"), and so does a six-day week.
 ```
-five_day_share(Y) = the share of Y's weeks inside employment with exactly 5 work days (0–1)
+five_day_share(Y) = the share of Y's whole weeks inside employment with exactly 5 work days (0–1); the week of 31.12 belongs to the year of its Sunday
 full_year_threshold(Y) = (200 or 240) × (6 − five_day_share) / 6       // never rounded; display: 166.67
 ```
 A year that changed its week is weighted by its weeks. The claim adds the sentence `vacation.partial_year.five_day` (no case law), the Excel notes add `vacation_five_day`.

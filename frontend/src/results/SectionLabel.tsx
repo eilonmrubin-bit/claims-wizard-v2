@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 
 /** Toolbar height plus a margin: a section counts as "current" once its top passes this line */
 const READ_LINE = 200;
+const BANNER_HEIGHT = 48;
 
 /**
  * Floating label at the side of the results page: the name of the section being read.
  * Sections mark themselves with data-nav-label; the last one whose top passed the
- * read line is the current one (the first one before any has).
+ * read line is the current one (the first one before any has). None at the top of the page.
  */
 export const SectionLabel: React.FC = () => {
   const [label, setLabel] = useState('');
@@ -21,7 +22,9 @@ export const SectionLabel: React.FC = () => {
         if (el.getBoundingClientRect().top <= READ_LINE) current = el.dataset.navLabel ?? current;
         else break;
       }
-      setLabel(current);
+      // At the top of the page the first section's own title is in view, and the update banner is
+      // where the label floats
+      setLabel(window.scrollY < BANNER_HEIGHT ? '' : current);
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
     update();

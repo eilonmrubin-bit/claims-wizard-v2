@@ -338,7 +338,8 @@ for each part Q of P inside the employment, for each calendar month M that overl
         nights_this_month = nights_per_unit * (days_in_clip / days_in_full_month)
 
     elif P.pattern_type == "weekly":
-        # Only weeks (Sunday-Saturday) with a work day in Q; home weeks of a cyclic pattern are not counted.
+        # Only weeks (Sunday-Saturday) with a work day in Q; home weeks of a cyclic pattern are not counted,
+        # nor a week whose only work days were holidays he did not work on.
         # A week cut between two months counts in each by its days there, also when its work days
         # are all in the other month, so no part of it is lost (user, 25.12.2026)
         weeks_in_clip = (days of month_start..month_end in weeks with work in Q) / 7

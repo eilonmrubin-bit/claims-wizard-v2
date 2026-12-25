@@ -84,14 +84,14 @@ const shiftFromRanges = (shift: TimeRange, breaks: TimeRange[]): ShiftEntry => {
 
 /**
  * A day as the calculation reads it, in the editor's format (every shift has break_minutes).
- * Mirrors the backend: per_day breaks if the day has any, else the pattern's default breaks.
+ * Mirrors the backend (weaver/daily_records.py): a day with its own shifts has only its own breaks.
  */
-export const normalizeDay = (day: PerDayShifts, defaultBreaks: TimeRange[]): PerDayShifts => {
+export const normalizeDay = (day: PerDayShifts): PerDayShifts => {
   const shifts = day.shifts || [];
   const allNumeric = shifts.every((sh) => typeof sh.break_minutes === 'number');
   const hasOwnBreak = shifts.some((sh) => (sh.break_minutes ?? 0) > 0) || (day.breaks?.length ?? 0) > 0;
-  if (allNumeric && day.breaks === undefined && (hasOwnBreak || defaultBreaks.length === 0)) return day;
-  const ranges = hasOwnBreak ? (day.breaks || []) : defaultBreaks;
+  if (allNumeric && day.breaks === undefined) return day;
+  const ranges = day.breaks || [];
   return {
     shifts: shifts.map((sh) => {
       if (hasOwnBreak && typeof sh.break_minutes === 'number') return sh;
@@ -105,21 +105,18 @@ export const normalizeDay = (day: PerDayShifts, defaultBreaks: TimeRange[]): Per
  * The week as the calculation reads it: every work day gets an explicit entry.
  * Work days without per_day use the pattern's default shifts and breaks (per_day > default).
  * Work days with no per_day and no default shifts are not work days for the calculation, so they are left out.
- * perDayUsesDefaultBreaks: a per_day day without breaks gets the default breaks (weekly patterns;
- * cyclic weeks become daily overrides in the backend, which have no such fallback).
  */
 export const materializeWeek = (
   workDays: number[],
   perDay: Record<number, PerDayShifts>,
   defaultShifts: TimeRange[],
   defaultBreaks: TimeRange[],
-  perDayUsesDefaultBreaks = true,
 ): { workDays: number[]; perDay: Record<number, PerDayShifts> } => {
   const out: Record<number, PerDayShifts> = {};
   let changed = false;
   for (const [k, day] of Object.entries(perDay)) {
     if (!day) { changed = true; continue; }
-    const n = normalizeDay(day, perDayUsesDefaultBreaks ? defaultBreaks : []);
+    const n = normalizeDay(day);
     if (n !== day) changed = true;
     out[Number(k)] = n;
   }

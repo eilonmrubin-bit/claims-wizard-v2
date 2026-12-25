@@ -47,10 +47,10 @@ class CauseSentences:
         for p in body:
             replace_text_in_para(p, f"{WC.ENTITLED_} לדמי חגים", f"{WC.ENTITLED_} להשבת הניכוי בגין ימי החג")
 
-    def holidays_basis(self, body: list[ET.Element]) -> None:
+    def holidays_basis(self, body: list[ET.Element], only_election: bool = False) -> None:
         """Why holidays are claimed (user, 12.12.2026): every industry, construction included, claims by
         the Hebrew calendar for want of an agreement (the "forced leave" sentence is gone), and a
-        seven-day worker for every holiday. The days around a holiday always follow."""
+        seven-day worker for every holiday. The days around a holiday always follow, when one is claimed."""
         from app.export.claim_docx import clone_para, first_rpr
         p = self.para_in(body, "פעילות הנתבעת נעשתה על פי לוח החגים")
         if p is None:
@@ -62,7 +62,8 @@ class CauseSentences:
             extra.append(WC.holidays_cut(cut == "all"))
         if self.seven_day_week():
             extra.append(WC.SEVEN_DAYS_A_WEEK)
-        extra.append(WC.DAYS_AROUND_HOLIDAY)
+        if not only_election:  # work before and after a holiday: only when a holiday is claimed
+            extra.append(WC.DAYS_AROUND_HOLIDAY)
         self.doc.insert_after(p, [clone_para(p, [(t, first_rpr(p))]) for t in extra])
 
     def holiday_days_sentence(self) -> str | None:
@@ -80,7 +81,7 @@ class CauseSentences:
         when = PERIOD if c.barred() else WC.ALL_EMPLOYMENT
         return f"{W.WORKED_} כ-{num(avg, 1)} ימים בשבוע {when}."
 
-    def holidays_check_sentence(self, per_year: list[dict], due: float) -> str:
+    def holidays_check_sentence(self, per_year: list[dict], due: float, only_election: bool = False) -> str:
         """ "מבדיקה שערך התובע בלוח השנה העברי עולה כי במהלך התקופה הרלוונטית זכאי הוא ל-X ימי חג
         אשר לא חלו בימי המנוחה (ימי שישי ושבת) וכמפורט בנספח X" (user, 12.12.2026). The rest
         days are the form's rest day, and its eve when a holiday there was not due because the
@@ -94,6 +95,8 @@ class CauseSentences:
         days = [b.text.days_num for b in self.tl.blocks if b.text is not None and b.text.days_num is not None
                 and float(b.facts.get("claim_share") or 0) > 0]
         five_only = bool(days) and max(days) <= 5 + 1e-9
+        if only_election:  # no holiday is claimed, so nothing fell on a rest day
+            return f"{WC.HOLIDAYS_CHECKED}{num(due)} {'יום בחירה' if due == 1 else 'ימי בחירה'}."
         s = f"{WC.HOLIDAYS_CHECKED}{num(due)} ימי חג"
         # a seven-day worker is paid for a holiday on his rest day too (user, 24.12.2026)
         on_rest = any(x.get("entitled") and x.get("is_rest_day") for y in per_year for x in y.get("holidays") or [])

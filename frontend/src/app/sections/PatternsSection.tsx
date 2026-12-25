@@ -305,7 +305,6 @@ export default function PatternsSection({
                     perDay={week.per_day || {}}
                     defaultShifts={weekUsesDefaults(week.work_days, week.per_day) ? pattern.default_shifts : undefined}
                     defaultBreaks={weekUsesDefaults(week.work_days, week.per_day) ? pattern.default_breaks : undefined}
-                    perDayUsesDefaultBreaks={false}
                     restDay={formData.rest_day}
                     inputMode={pattern.input_mode || 'time_range'}
                     onInputModeChange={(mode) => updateWorkPattern(pIndex, 'input_mode', mode)}

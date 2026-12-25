@@ -185,7 +185,7 @@ export const LimitationNoteCard: React.FC<{ reason: string; limitation?: Limitat
       size="small"
       extra={<Space size="middle">{canOpen && toggle('הצג גרף', <DownOutlined />)}<BackgroundLink topic="limitation" /></Space>}
     >
-      <p className="lim-lead" style={{ margin: 0 }}>לא חלה התיישנות: {reason}.</p>
+      <p className="lim-lead" style={{ margin: 0 }}>לא חלה התיישנות: {reason}</p>
     </Card>
   );
 };
