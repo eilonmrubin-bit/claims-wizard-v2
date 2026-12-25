@@ -1169,6 +1169,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 waiting_period=rec_cfg.waiting_period,
                 seniority_basis=rec_cfg.seniority_basis,
                 waive_last_waiting=_near_year_dismissal(ssot) and _near_year_toggle(ssot, "recreation"),
+                full_waived_year=ssot.input.claim_document.no_prior_notice is not False,
                 temp_months=rec_cfg.temp_months,
                 payment_months=rec_cfg.payment_months,
                 paid_monthly=_hourly_at_end(ssot) if rec_cfg.hourly_paid_monthly else None,

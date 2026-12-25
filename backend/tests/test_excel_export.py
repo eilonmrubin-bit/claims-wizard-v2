@@ -141,6 +141,8 @@ class TestAlternativeExport:
             assert any("בלי צו ההרחבה בחקלאות" in t for t in texts)
             assert any("9 שעות בשבוע של חמישה ימים, 8 שעות" in t for t in texts)
             assert not any("8.4 שעות בשבוע" in t for t in texts)
+            assert not any("זלום" in t for t in texts)  # the ruling on the 8.4-hour day
+            assert any("סעיף 2.1" in t or "סעיפים 2(א)" in t or "2(א)" in t for t in texts)
             assert "כללי" in texts and "גננות ונוי" not in texts
 
     def test_court_documents_refuse_the_alternative(self):
@@ -234,7 +236,7 @@ class TestSeveranceAndTables:
             assert ssot["rights_results"]["severance"]["contributions_only"] is True
             ws = self._sheet(ssot, "פיצויי פיטורין")
             text = " ".join(str(ws.cell(i, 1).value) for i in range(3, 8))
-            assert "לפני שהשלים שנת עבודה" in text and "הפרשות לפיצויים לפי צו ההרחבה" in text
+            assert "לפני תום שנת עבודה, ולכן נתבעות ההפרשות לפיצויים בלבד" in text and "לצו ההרחבה" in text
             assert "התיישנות כללית" in text
 
     def test_entitlement_tables_only_relevant_rows(self):
