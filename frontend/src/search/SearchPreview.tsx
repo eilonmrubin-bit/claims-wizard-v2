@@ -58,7 +58,7 @@ export default function SearchPreview({ hit, index, nav, onChoose, onClose }: Pr
           {entry.help ? (
             <>
               <div>{entry.help.body}</div>
-              {entry.help.example && <div className="search-preview-example"><b>לדוגמה: </b>{entry.help.example}</div>}
+              {entry.help.example && <div className="search-preview-example"><b>לדוגמא: </b>{entry.help.example}</div>}
               {topic && (
                 <div className="search-preview-topic">
                   <div className="search-preview-from">מהמדריך: {topic.title}</div>

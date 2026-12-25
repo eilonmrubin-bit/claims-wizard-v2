@@ -215,6 +215,9 @@ A break in the employment ends the block, also in the middle of a week (user dec
 חדש"): the worker went home for the break, so the work dates before it are a block of their own (Edge Case 7), and
 after it a new cycle starts from its first week. The same rule as in monthly lodging (Step 5b). Code: `layout_weekly_blocks`.
 
+A work week of the period = a week with a work date inside it. A week that the lodging touches on a free day only does not open the cycle.
+The day after the employment, on which its last night shift is counted, has the lodging of the day before it, weekly and monthly alike.
+
 ### Step 5b — Placing travel days on dates (no fractions)
 
 Code: `app/modules/travel_layout.py`.
@@ -240,7 +243,7 @@ the lodging was entered in one piece across the break or in two parts. A month t
 work dates, the block's formula is not used. The dates inside the period are laid out as below, and only the departures and
 returns that fall inside them are travel days. Dates after the last visit and dates outside the period are ordinary commute days.
 A date that belongs to another weekly lodging period is laid out with that period. Example: lodging 07.01–14.01.2024, five work
-days a week: the week of Sunday 14.01 has 5 travel days (one of the lodging, four commutes), not 2. Code: `layout_cut_block`.
+days a week: the week of Sunday 14.01 has 5 travel days (one of the lodging, four commutes), not 2. A week shared with monthly lodging is covered in part too. Code: `layout_cut_block`.
 
 ```python
 def assign_block_travel_days(block_dates, period) -> dict[date, int]:

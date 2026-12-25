@@ -59,7 +59,7 @@ export default function JsonTab({
             onClick: ({ key }) => loadExample(key as 'main' | 'rest_window' | 'cleaning_recreation' | 'general_recreation' | 'general_vacation' | 'construction_vacation' | 'construction_lodging_weekly' | 'construction_lodging_cyclic'),
           }}
         >
-          <Button>טען דוגמה ▾</Button>
+          <Button>טען דוגמא ▾</Button>
         </Dropdown>
         <Button onClick={saveJsonToFile}>
           שמור input לקובץ
