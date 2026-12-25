@@ -27,12 +27,13 @@ const DEDUCTION_FIELDS: { right: string; label: string }[] = [
   { right: 'recreation', label: 'הבראה ששולמה' },
   { right: 'travel', label: 'נסיעות ששולמו' },
   { right: 'meal_allowance', label: 'אש״ל ששולם' },
+  { right: 'daily_meals', label: 'אש״ל ליום עבודה ששולם' },
   { right: 'seniority_bonus', label: 'תוספת ותק ששולמה' },
   { right: 'annual_grant', label: 'מענק שנתי ששולם' },
   { right: 'meal_money', label: 'דמי כלכלה ששולמו' },
   { right: 'family_allowance', label: 'תוספת משפחה ששולמה' },
 ];
-const ALLOWANCE_RIGHTS = ['annual_grant', 'meal_money', 'family_allowance'];
+const ALLOWANCE_RIGHTS = ['daily_meals', 'annual_grant', 'meal_money', 'family_allowance'];
 
 /** Resigned or another stop: only the order's contributions are claimed, and they lapse month by month */
 const ORDER_ONLY = ['resigned', 'other_stop'];
@@ -45,7 +46,7 @@ export default function DeductionsSection({ formData, updateField, updateDeducti
     .filter(f => f.right !== 'meal_allowance' || formData.industry === 'construction')
     .filter(f => f.right !== 'seniority_bonus' || SENIORITY_BONUS_INDUSTRIES.includes(formData.industry))
     .filter(f => !ALLOWANCE_RIGHTS.includes(f.right)
-      || industryAllowances(formData.industry).some(a => a.right === f.right));
+      || industryAllowances(formData).some(a => a.right === f.right));
   const groups = [
     { title: 'סכומים ששולמו בתקופה שלא התיישנה', fields: fields.filter(f => f.right !== WHOLE_PERIOD) },
     {

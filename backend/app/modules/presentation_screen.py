@@ -219,7 +219,8 @@ def monthly_screens(rr: RightsResults, lim: LimitationResults) -> dict[str, Righ
     year rows (days, sum, claimed part) and whether the rate per day changed."""
     ws = _general_start(lim)
     out: dict[str, RightScreen] = {}
-    for rid in ("travel", "meal_allowance", "seniority_bonus", "annual_grant", "meal_money", "family_allowance"):
+    for rid in ("travel", "meal_allowance", "daily_meals", "seniority_bonus", "annual_grant", "meal_money",
+                "family_allowance"):
         res = getattr(rr, rid, None)
         months = getattr(res, "monthly_breakdown", None) or [] if res is not None else []
         if not months:

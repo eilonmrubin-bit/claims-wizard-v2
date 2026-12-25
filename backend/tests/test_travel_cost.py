@@ -41,7 +41,7 @@ def test_day_costs():
 
 def _on_site(home_cost, nights=3, pattern="weekly", count=1, end="2024-05-20", filing="2026-12-01"):
     case = _period_case("2021-02-10", end, birth_year=1985, industry="construction", filing_date=filing)
-    case["claim_document"] |= {"lodging_place": "sites", "home_travel_cost": home_cost}
+    case["claim_document"] |= {"lodging_place": "sites", "home_travel_cost": home_cost, "lodging_demand": "employer"}
     case["lodging_input"] = {"periods": [{"id": "l", "start": "2021-02-01", "end": end, "pattern_type": pattern,
         "cycle_weeks": 1, "visit_groups": [{"id": "g", "nights_per_visit": nights, "count": count}]}]}
     return _calc(case)

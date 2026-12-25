@@ -82,7 +82,13 @@ class MealAllowanceData:
     """Meal allowance (אש"ל) calculation result."""
     # Eligibility
     entitled: bool = False
-    not_entitled_reason: str | None = None  # "not_construction" | "no_lodging_input" | "disabled"
+    not_entitled_reason: str | None = None  # "not_construction" | "no_lodging_input" | "disabled" | "own_choice" | "demand_not_shown"
+    # Why the nights are claimed (meal-allowance SKILL §3.2): "employer" | "circumstances" | "lawyer"
+    demand_basis: str | None = None
+    # The three circumstances; None = the form does not say
+    no_transport: bool | None = None
+    late_finish: bool | None = None  # most work days of the lodging periods ended after 17:00
+    far_from_home: bool | None = None  # 40 km or more
 
     # Configuration
     industry: str = ""
@@ -156,7 +162,7 @@ class IndustryAllowanceMonthDetail:
 class IndustryAllowanceResult:
     """Annual grant / meal money / family allowance by the industry's extension order."""
     entitled: bool = False
-    right_id: str = ""  # "annual_grant" | "meal_money" | "family_allowance"
+    right_id: str = ""  # "annual_grant" | "meal_money" | "family_allowance" | "daily_meals"
     industry: str = ""
     source: str = ""  # legal source, shown as a tooltip in the results
     spouse_status: str = ""  # family allowance only: "not_working" | "working"

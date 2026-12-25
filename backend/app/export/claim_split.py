@@ -77,7 +77,7 @@ def segments(ctx, rid: str) -> list[tuple[date, date, float]]:
             out.append((a, b, float(m.get(key) or 0) * ctx.frac(a, b, lim)))
 
     if rid in ("overtime", "travel", "training_fund", "salary_completion", "seniority_bonus",
-               "annual_grant", "meal_money", "family_allowance", "meal_allowance"):
+               "annual_grant", "meal_money", "family_allowance", "meal_allowance", "daily_meals"):
         monthly(rr.get("monthly_breakdown"), "claim_amount")
         if not out:
             monthly(rr.get("monthly_breakdown"), "amount")

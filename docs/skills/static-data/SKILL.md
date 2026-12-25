@@ -265,7 +265,7 @@ def get_minimum_wage(month: tuple[int, int]) -> MinimumWage:
 
 ## 3א. construction_tariff — שכר תעריפי בבנייה
 
-`backend/data/construction_tariff.csv`: `effective_date,scheme,role,grade,monthly`. סכמה, ערכים ומקורות: סקיל construction-tariff.
+`backend/data/construction_tariff.csv`: `effective_date,scheme,role,grade,monthly` (role: worker / foreman / renovation). `settings.json` → `daily_meals_config`: אש"ל ליום עבודה לעובד שיפוצים (meal-allowance §14). סכמה, ערכים ומקורות: סקיל construction-tariff.
 
 ## 3ב. cleaning_minimum_wage — שכר מינימום ענפי בניקיון
 
@@ -500,6 +500,7 @@ backend/settings.json
       "salary_completion": "general",
       "travel": "general",
       "meal_allowance": "general",
+      "daily_meals": "general",
       "seniority_bonus": "general",
       "annual_grant": "general",
       "meal_money": "general",
