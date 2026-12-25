@@ -160,6 +160,7 @@ FACETS: dict[str, dict] = {
         "a new pattern in mid-week": _set(_second_pattern="2023-03-15"),
         "a new pattern on the last day": _set(_second_pattern="end"),
         "statistical": _stat(("regular", 5, "weekly", 9, 30)),
+        "statistical, six regular days": _stat(("regular", 6, "weekly", 8, 0)),
         "statistical, all kinds": _stat(("regular", 4, "weekly", 10, 45), ("eve_of_rest", 1, "weekly", 6, 0),
                                         ("night", 1, "weekly", 9, 30), ("rest_day", "0.5", "weekly", 8, 0)),
         "statistical, monthly": _stat(("regular", 18, "monthly", 8.5, 0), ("night", 3, "monthly", 8, 0), place="employee_favor"),

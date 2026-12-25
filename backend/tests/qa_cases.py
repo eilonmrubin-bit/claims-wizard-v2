@@ -782,4 +782,12 @@ REGRESSION_CASES: list[dict] = [
        "salary_tiers": [{"id": "st0", "start": "2021-06-01", "end": "2024-08-31", "amount": "450", "type": "daily",
                          "net_or_gross": "gross", "is_global": True}],
        "deductions_input": {"overtime": 3000}} for gender in ("male", "female")),
+    # construction from 12/2025: grade 1 is 6,300 and the order's table leaves grade 2 at 6,200 (user
+    # decision 25.12.2026: never below). Neighbours: grade 1, part of the wage types, a minor, a foreman
+    *(_period_case("2025-06-01", "2026-05-31", industry="construction", wage=wage, wage_type=t, birth_year=born,
+                   seniority_input={"method": "prior_plus_pattern", "prior_months": prior}, is_construction_foreman=foreman,
+                   name=f"construction tariff 2025-26, {prior} months before, {wage} {t}, born {born}, foreman {foreman}")
+      for prior, wage, t, born, foreman in (
+          (96, 34, "hourly", 1985, False), (96, 6200, "monthly", 1985, False), (96, 270, "daily", 1985, False),
+          (0, 34, "hourly", 1985, False), (96, 28, "hourly", 2009, False), (96, 50, "hourly", 1985, True))),
 ]

@@ -1328,18 +1328,20 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, CauseSentenc
 
     def termination_facts(self) -> None:
         """Termination circumstances (user, 11.12.2026): a work permit cancelled by the war when the
-        employment ended in October 2023 and the plaintiff was fired; and always a yellow
+        employment ended on 7-31 October 2023 and the plaintiff was fired; and always a yellow
         placeholder for more circumstances, also when the form text fills the first one."""
         c, dd = self.c, self.doc
         p = dd.find(lambda t: t.strip() == "[נסיבות הפסקת העבודה]")
         if p is None:
             return
         lines = []
-        if c.termination == "other_stop" and c.last_day and (c.last_day.year, c.last_day.month) == (2023, 10):
+        # the war began on 7.10.2023: work that ended on 1-6.10 did not end because of it (user, 25.12.2026)
+        by_war = bool(c.last_day) and date(2023, 10, 7) <= c.last_day <= date(2023, 10, 31)
+        if c.termination == "other_stop" and by_war:
             # stopped by the war, not dismissed (user, 15.12.2026)
             lines.append(f"{WF.WORK_STOPPED_BY_WAR}, {WF.WAR_NOT_MINE}.")
         permit = c.cd.get("work_permit")
-        if c.termination == "fired" and c.last_day and (c.last_day.year, c.last_day.month) == (2023, 10):
+        if c.termination == "fired" and by_war:
             how = [x for x, on in (("ללא הודעה מוקדמת", c.no_prior_notice), (WF.NO_HEARING, c.no_hearing)) if on]
             how = " " + " ו".join(how) if how else ""
             # a bought permit is not the defendant's to stop (user, 15.12.2026)

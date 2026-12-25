@@ -45,6 +45,30 @@ class TestTables:
         assert construction_tariff(date(2030, 4, 1), 100, 100, 0, False).monthly == D("6650")
         assert construction_tariff(date(2025, 4, 1), 0, 0, 0, True).monthly == D("10000")
 
+    def test_a_higher_grade_is_never_below_a_lower_one(self):
+        # user decision 25.12.2026: from 1.12.2025 grade 1 is 6,300 and the table leaves grade 2 at 6,200
+        assert construction_tariff(date(2025, 11, 1), 100, 100, 0, False).monthly == D("6200")
+        t = construction_tariff(date(2025, 12, 1), 100, 100, 0, False)
+        assert (t.grade, t.monthly) == (2, D("6300"))
+        assert construction_tariff(date(2027, 3, 1), 100, 100, 0, False).monthly == D("6300")
+        # every month, seniority and role
+        for foreman in (False, True):
+            for on in (date(y, m, 1) for y in range(2018, 2032) for m in range(1, 13)):
+                since = max(0, (on.year - 2025) * 12 + on.month - 4)
+                pay = [construction_tariff(on, n, n, since, foreman).monthly for n in range(0, 121, 12)]
+                assert pay == sorted(pay), (on, foreman)
+
+
+def test_pipeline_grade_2_from_december_2025():
+    """8 years in the industry → grade 2. An hourly wage of 34 in 1/2026: 6,300 / 182 = 34.62, above
+    the national minimum (6,247.67 / 182 = 34.33) and grade 2's table (6,200)."""
+    s = run(date(2025, 11, 1), date(2026, 1, 31), filing=date(2026, 3, 1), industry="construction",
+            prior=96, amount=34)
+    months = {p.month: p for p in s.period_month_records}
+    assert (months[(2026, 1)].tariff_grade, months[(2026, 1)].minimum_source) == (2, "tariff")
+    assert near(months[(2026, 1)].salary_hourly, D(6300) / 182)
+    assert months[(2025, 11)].minimum_source == "national"
+
 
 def test_pipeline_tariff_as_minimum():
     """Prior industry seniority 60 months → grade 2 (5,700). Jan 2023: 5,700 / 182 = 31.32 an

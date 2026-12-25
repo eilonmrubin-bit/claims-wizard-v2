@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from app import case_transfer, cases
 from app.main import app
 from app.questionnaire_format import FormatError, by_id, check_answers, read_questionnaire
-from app.questionnaire_import import build_input
+from app.questionnaire_import import build_input, questionnaire_case
 
 IMPORTER = Path(__file__).resolve().parents[1] / "app" / "questionnaire_import.py"
 
@@ -54,6 +54,19 @@ def cases_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(cases, "CASES_DIR", folder)
     case_transfer._staged.clear()
     return folder
+
+
+def test_who_still_works_there_is_not_recorded_as_fired():
+    """User, 25.12.2026: the reason stays empty and a flag asks for it."""
+    a = {k: v for k, v in ANSWERS.items() if k not in ("end_month", "end_reason")}
+    result = build_input(read_questionnaire(message({**a, "still_working": True})))
+    assert result["termination_reason"] is None
+    assert any("עדיין עובד" in f["text"] for f in result["intake"]["flags"])
+    opened = questionnaire_case(message({**a, "still_working": True}), "a.txt")["input"]
+    assert opened["termination_reason"] is None
+    # unanswered, and does not work there any more: "fired" is filled in advance (user, 22.12.2026)
+    unanswered = questionnaire_case(message({**a, "still_working": False, "end_month": "2025-09"}), "a.txt")["input"]
+    assert unanswered["termination_reason"] == "fired"
 
 
 def test_every_question_is_handled_by_the_importer():
