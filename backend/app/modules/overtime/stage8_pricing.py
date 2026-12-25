@@ -12,6 +12,8 @@ from decimal import Decimal
 
 from app.ssot import Shift, PricingBreakdown, PeriodMonthRecord
 
+from .config import DEFAULT_CONFIG, OTConfig
+
 
 # Rate multipliers by tier and rest status
 RATE_MULTIPLIERS = {
@@ -77,6 +79,7 @@ def price_shift(
     shift: Shift,
     hourly_wage: Decimal,
     unpaid_hours: Decimal = Decimal("0"),
+    config: OTConfig = DEFAULT_CONFIG,
 ) -> PricingResult:
     """Calculate claim amount for a single shift.
 
@@ -88,11 +91,17 @@ def price_shift(
         unpaid_hours: Hours of this shift beyond the full day a daily / per-shift wage
             pays for (user decision 09.12.2026). Their base pay (100%) was never paid,
             so they are claimed at 100% + the premium. Taken from the highest tier first.
+        config: the rates an industry order raises (regular hours in the rest window or on a
+            Friday of a five-day workplace, SKILL §Industry Overrides)
 
     Returns:
         PricingResult with total claim amount and breakdown
     """
-    claim_multipliers = CLAIM_MULTIPLIERS_FULL
+    rates = {**RATE_MULTIPLIERS, (0, True): config.rest_regular_rate}
+    claim_multipliers = {**CLAIM_MULTIPLIERS_FULL, (0, True): config.rest_regular_rate - 1}
+    if shift.order_friday and config.friday_5day_rate is not None:
+        rates[(0, False)] = config.friday_5day_rate
+        claim_multipliers[(0, False)] = config.friday_5day_rate - 1
 
     breakdown = []
     total_claim = Decimal("0")
@@ -123,7 +132,7 @@ def price_shift(
         if hours <= 0:
             continue
 
-        rate_multiplier = RATE_MULTIPLIERS[(tier, in_rest)]
+        rate_multiplier = rates[(tier, in_rest)]
         unpaid = unpaid_by_segment.get(idx, Decimal("0"))
         parts = [(hours - unpaid, False), (unpaid, True)]
         for part_hours, is_unpaid in parts:
@@ -157,6 +166,7 @@ def run_pricing(
     week_full_day: dict[str, Decimal] | None = None,
     youth_full_day: Decimal | None = None,
     adult_from: date | None = None,
+    config: OTConfig = DEFAULT_CONFIG,
 ) -> list[Shift]:
     """Run pricing on all shifts.
 
@@ -167,6 +177,7 @@ def run_pricing(
             8.4 in a 5-day week, by stage 3). Missing: the record's daily_pay_covers_hours.
         youth_full_day: the full day of a worker under 18 (8 in every week, SKILL §Under 18),
             for the days before adult_from, the 18th birthday
+        config: the industry's rates
 
     Returns:
         List of shifts with claim_amount and pricing_breakdown filled
@@ -216,7 +227,7 @@ def run_pricing(
         hourly_wage = _get_hourly_wage(shift, period_month_records)
 
         result = price_shift(shift, hourly_wage,
-                             unpaid_per_shift.get(id(shift), Decimal("0")))
+                             unpaid_per_shift.get(id(shift), Decimal("0")), config)
 
         shift.claim_amount = result.claim_amount
         shift.pricing_breakdown = result.breakdown

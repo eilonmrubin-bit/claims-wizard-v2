@@ -13,3 +13,6 @@ backend/data/cases/
 
 # Generated while building the EXE (scripts/write_calc_fingerprint.py)
 backend/app/_calc_fingerprint.py
+
+# The key of the encrypted updates (scripts/write_update_key.py). Never commit it
+backend/app/_update_key.py
