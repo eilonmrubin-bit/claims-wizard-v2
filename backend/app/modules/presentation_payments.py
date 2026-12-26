@@ -103,21 +103,25 @@ def seniority_bonus_lines(sb: SeniorityBonusResult, share: MonthShare,
 
 def allowance_lines(ar: IndustryAllowanceResult, share: MonthShare, limitation: LimitationResults,
                     rid: str) -> RightPresentation:
-    """A line per calendar year and basis: work days × the daily amount, or the year's amount."""
+    """A line per calendar year and basis: work days × the daily amount, the shifts and
+    the year's amount (the hourly wage may change within the year), or the year's amount."""
     t = _type(limitation, rid)
     per_year: dict[tuple[int, str], list] = {}
     for m in sorted(ar.monthly_breakdown, key=lambda m: tuple(m.month)):
         f = share.claimed(m.month, t)
         if f <= 0:
             continue
-        acc = per_year.setdefault((int(m.month[0]), m.basis or ""), [ZERO, ZERO, m.rate])
+        acc = per_year.setdefault((int(m.month[0]), m.basis or ""), [ZERO, ZERO, m.rate, ZERO])
         acc[0] += m.base * f
         acc[1] += m.claim_amount * f
+        acc[3] += m.shifts * f
     lines = []
-    for (y, basis), (base, amount, rate) in per_year.items():
+    for (y, basis), (base, amount, rate, shifts) in per_year.items():
         if amount < CENT_HALF:
             continue
         factors = [Factor("days", base, 2), Factor("value", rate, 2)] if basis == "work_days" else []
+        if shifts:
+            factors = [Factor("count", shifts, 0)]
         lines.append(CalcLine(key=basis or "year", start=month_start((y, 1)), end=month_end((y, 12)),
                               factors=factors, amount=amount))
     return RightPresentation(right_id=rid, groups=[group("years", lines)])

@@ -114,6 +114,12 @@ def _daily_meals(ctx: "Ctx", right: dict) -> set[str]:
     return {"rate"} | ({"higher"} if ctx.s["rights_results"].get("meal_allowance") else set())
 
 
+def _shift_supplement(ctx: "Ctx", right: dict) -> set[str]:
+    night = any(m["basis"] == "night_shift" and _shown(ctx, m["month"]) for m in right.get("monthly_breakdown") or [])
+    overtime = (ctx.s["rights_results"].get("overtime") or {}).get("total_claim")
+    return {"rate", "short", "ranges"} | ({"whole_shift"} if night else set()) | ({"overtime"} if overtime else set())
+
+
 def _meal(ctx: "Ctx", right: dict) -> set[str]:
     # who demanded the lodging is argued in the claim, not in the calculation: not cited here
     late = any(tuple(m["month"]) >= (2025, 4) and _shown(ctx, m["month"]) for m in right.get("monthly_breakdown") or [])
@@ -124,6 +130,7 @@ _USED = {
     "overtime": _overtime, "salary_completion": _salary_completion, "holidays": _holidays,
     "severance": _severance, "recreation": _recreation, "pension": _pension, "travel": _travel,
     "meal_allowance": _meal, "daily_meals": _daily_meals,
+    "shift_supplement": _shift_supplement,
 }
 
 

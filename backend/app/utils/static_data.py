@@ -310,7 +310,8 @@ class StaticDataLoader:
             seniority_bonus_config=data.get("seniority_bonus_config", {}).get("industries", {}),
             industry_allowances_config={
                 right: data.get(f"{right}_config", {}).get("industries", {})
-                for right in ("annual_grant", "meal_money", "family_allowance", "daily_meals")
+                for right in ("annual_grant", "meal_money", "family_allowance", "daily_meals",
+                              "shift_supplement")
             },
             travel_time_config=data.get("travel_time_config", {}).get("industries", {}),
             full_time_hours_base=Decimal(str(data.get("full_time_hours_base", 182))),

@@ -31,7 +31,7 @@ const FIELD_SECTION: Record<string, string | null> = {
   absenceDeduction: 'salary', absenceDivisorDays: 'salary', dayHoursBasis: 'salary',
   restDay: 'settings', restHoursNotice: 'settings', district: 'settings', industry: 'settings', woodEmployerSize: 'settings',
   filingDate: 'settings', terminationReason: 'settings', workedOnHolidays: 'settings',
-  holidayEveWork: 'settings', cleaningSupervisor: 'settings', renovationWorker: 'settings', employerMealDays: 'settings', metalEmployerSize: 'settings',
+  holidayEveWork: 'settings', cleaningSupervisor: 'settings', renovationWorker: 'settings', employerMealDays: 'settings', metalEmployerSize: 'settings', shiftWork: 'settings',
   insuredAtStart: 'settings', nearYearRecreation: 'settings',
   seniorityMethod: 'seniority',
   constructionForeman: 'toggles', familySpouse: 'toggles', travelDailyFare: 'toggles', travelRoute: 'toggles',

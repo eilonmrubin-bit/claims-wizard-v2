@@ -73,6 +73,7 @@ interface ResultsViewProps {
       annual_grant?: IndustryAllowanceResult;
       daily_meals?: IndustryAllowanceResult;
       travel_time?: TravelTimeResult;
+      shift_supplement?: IndustryAllowanceResult;
       meal_money?: IndustryAllowanceResult;
       family_allowance?: IndustryAllowanceResult;
     };
@@ -281,6 +282,10 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
         <TravelTimeBreakdown travelTime={rights_results.travel_time} sites={ssot.input?.work_sites ?? []} limitation={limitation_results?.per_right?.travel_time} generalWindow={generalWindow} />
       </div>
     )),
+    shift_supplement: (() => { const a = rights_results?.shift_supplement; return a?.entitled ? (
+      <div id="right-shift_supplement" data-nav-label={ALLOWANCE_TITLES.shift_supplement} className="right-section" style={{ marginBottom: 24 }}>
+        <IndustryAllowanceBreakdown allowance={a} limitation={limitation_results?.per_right?.shift_supplement} generalWindow={generalWindow} />
+      </div>) : null; })(),
     // ז6. Seniority bonus by the industry order
     seniority_bonus: (rights_results?.seniority_bonus?.entitled && (
         <div id="right-seniority_bonus" data-nav-label="תוספת ותק" className="right-section" style={{ marginBottom: 24 }}>

@@ -57,6 +57,30 @@ class AllowanceSections:
         lines += self.totals("seniority_bonus", suffix=" בתוספת ריבית והצמדה כדין.")
         return lines
 
+    def shift_supplement_lines(self) -> list[ET.Element]:
+        """Metal plant with more than 20 workers (industry-bonuses/SKILL.md §5): the shifts worked, the
+        order's rates, a line per year and kind of shift, the total."""
+        from app.utils.static_data import get_static_data
+        c = self.c
+        cfg = (get_static_data().settings.industry_allowances_config.get("shift_supplement") or {}).get(c.industry) or {}
+        rows = L8.lines(L8.right(c.s, "shift_supplement"), "years")
+        kinds = {ln["key"] for ln in rows}
+        rates = [f"בשיעור של {num(float(cfg[k]['rate']) * 100)}% {words}"
+                 for k, words in (("second_shift", "במשמרת שנייה"), ("night_shift", "במשמרת לילה")) if k in kinds]
+        lines = [self.heading("תוספת משמרות:"), self.item(WC.worked_shifts(kinds))]
+        if c.claimed("overtime"):
+            lines.append(self.item(WC.SHIFTS_APART))
+        lines.append(self.item(WC.by_order(cfg.get("claim_source", "צו ההרחבה"), f"לתוספת משמרות {' ו'.join(rates)}",
+                                           CP.unpaid_name(c, "shift_supplement", "תוספת משמרות"))))
+        for ln in rows:
+            n = L8.value(ln, "count")
+            one, many = (("משמרת שנייה אחת", "משמרות שנייה") if ln["key"] == "second_shift"
+                         else ("משמרת לילה אחת", "משמרות לילה"))
+            lines.append(self.calc_line(f"{L8.day(ln['start']).year}, {one if n == 1 else f'{num(n)} {many}'}: "
+                                        f"{money(L8.amount(ln))} ₪"))
+        lines += self.totals("shift_supplement", suffix=" בתוספת ריבית והצמדה כדין.")
+        return lines
+
     ALLOWANCE_NAMES = {"annual_grant": "מענק שנתי", "meal_money": "דמי כלכלה", "family_allowance": "תוספת משפחה",
                        "daily_meals": 'אש"ל ליום עבודה'}
 

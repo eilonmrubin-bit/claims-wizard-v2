@@ -24,6 +24,7 @@ from .rights_seniority import (
     SeniorityTable, _claimed_seniority, seniority_note, seniority_tiers, year_share,
 )
 from .rights_travel_time import sheet_travel_time
+from .rights_shifts import sheet_shift_supplement
 from .rule_sources import excel_note, rule_source
 from .rights_vacation import sheet_vacation
 from ..modules.holidays import get_industry_rules
@@ -851,7 +852,7 @@ BUILDERS = {
     "recreation": sheet_recreation, "severance": sheet_severance, "pension": sheet_pension,
     "travel": sheet_travel, "training_fund": sheet_training_fund,
     "salary_completion": sheet_salary_completion, "meal_allowance": sheet_meal,
-    "seniority_bonus": sheet_seniority_bonus,
+    "shift_supplement": sheet_shift_supplement, "seniority_bonus": sheet_seniority_bonus,
     "annual_grant": partial(_sheet_allowance, rid="annual_grant"),
     "meal_money": partial(_sheet_allowance, rid="meal_money"),
     "family_allowance": partial(_sheet_allowance, rid="family_allowance"),

@@ -12,7 +12,7 @@ import re
 from .legal_text import legal_text
 
 # "ע"ע (ארצי) 300175/97 ...": a ruling, as opposed to a statute, regulations or an order
-_RULING = re.compile(r'^\S*"\S+ (?:\([^)]*\) )?\d')
+_RULING = re.compile(r'^\S*"\S+ (?:\([^)]*\) )?(?:\d|[א-ת]{1,3}/\d)')  # also the old numbers: לט/24-3
 _SECTION = re.compile(r"^(?:סעיף|סעיפים) (.+?) ל((?:חוק|צו|תקנות|הסכם).+)$")
 _REGULATION = re.compile(r"^(?:תקנה|תקנות) (\d.*?) ל(תקנות.+)$")
 
