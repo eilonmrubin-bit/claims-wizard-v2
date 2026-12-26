@@ -104,3 +104,17 @@ def test_paid_sum_is_deducted_and_limitation_is_monthly():
     open_months = sum(m["claim_amount"] for m in months if tuple(m["month"]) >= (2022, 4))
     assert row["after_limitation"] == pytest.approx(open_months, abs=0.01)
     assert row["after_deductions"] == pytest.approx(open_months - 1000, abs=0.01)
+
+
+def test_claim_check_reads_the_line_of_a_year():
+    """A year's line has no multiplication: a wrong amount in it must still be caught."""
+    from app.export.claim_check import check_claim
+    from app.export.claim_docx import build_claim_docx_checked
+    from tests.test_claim_consistency import _paras
+    ssot = _run("22:00:00", "07:00:00")
+    data, problems = build_claim_docx_checked(ssot)
+    paras = _paras(data)
+    i = next(i for i, p in enumerate(paras) if p.startswith("2022, ") and "משמרות לילה" in p)
+    assert problems == [] and check_claim(paras, ssot) == []
+    paras[i] = paras[i].rsplit(":", 1)[0] + ": 1.00 ₪"
+    assert check_claim(paras, ssot)

@@ -74,12 +74,13 @@ CAUSES_END = ("סעדים כספיים", "סך חובותי")
 APPENDIX_RE = re.compile(r'^מצ"ב העתק תחשיב מתאים מסומן באות (\S+?)\.?$')
 # the causes that may follow one with no calculation sheet ("השלמת שכר - ניכויים שלא כדין")
 HEADS_AFTER_UNLETTERED = {"תוספת ותק:", "מענק שנתי:", "דמי כלכלה:", "תוספת משפחה:", 'אש"ל:', 'אש"ל ליום עבודה:',
-                          "זמן נסיעה:",
+                          "זמן נסיעה:", "תוספת משמרות:",
                           "השלמה לשכר מינימום:", "דמי נסיעות:"}
 SUMMARY_START = "סך חובות"
 # a year's amount with no multiplication to show ("2023: 962.48 ₪": a yearly grant in the months of a
-# monthly wage), beside the lines that do show one
-YEAR_AMOUNT_RE = re.compile(r"^\d{4}:\s*(" + NUM + r")\s*₪[;.]?$")
+# monthly wage), beside the lines that do show one; the shift supplement also counts the year's shifts
+# ("2023, 51 משמרות לילה: 6,912.78 ₪")
+YEAR_AMOUNT_RE = re.compile(r"^\d{4}(?:, [^:=₪]+)?:\s*(" + NUM + r")\s*₪[;.]?$")
 
 
 def calc_result(line: str) -> float | None:
