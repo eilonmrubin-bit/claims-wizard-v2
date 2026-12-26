@@ -100,14 +100,16 @@ def check_limits(case: dict, ssot: dict) -> list[str]:
     hours = sum(s["net_hours"] for s in ssot["shifts"])
     calendar_years = {int(p[k][:4]) for p in case["employment_periods"] for k in ("start", "end")}
     calendar_years = max(calendar_years) - min(calendar_years) + 1
+    # Cleaning: pension and severance are due on the full pay of overtime and rest-day hours too (pension/SKILL.md)
+    pay = top_wage + (2.0 * top_hour * hours / (days / 30.4) if case["industry"] == "cleaning" else 0)
 
     def at_most(rid: str, limit: float, why: str) -> None:
         if (got := _number(rows.get(rid, {}).get("full_amount"))) > limit + 1:
             out.append(f"{rid}: {got:,.2f} מעל {limit:,.2f} ({why})")
 
     at_most("overtime", 2.0 * top_hour * hours, "200% על כל שעה")
-    at_most("severance", 1.4 * top_wage * years + 0.13 * top_wage * 12, "שכר חודשי לשנה")
-    at_most("pension", 0.085 * top_wage * 1.8 * months, "שיעור ההפרשה הגבוה")
+    at_most("severance", 1.4 * pay * years + 0.13 * pay * 12, "שכר חודשי לשנה")
+    at_most("pension", 0.085 * pay * 1.8 * months, "שיעור ההפרשה הגבוה")
     if not case.get("training_fund_tiers"):
         at_most("training_fund", 0.08 * top_wage * 1.8 * months, "שיעור ההפרשה הגבוה")
     at_most("salary_completion", top_hour * hours, "כל השעות בשכר המינימום")
