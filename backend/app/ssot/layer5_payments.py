@@ -109,8 +109,9 @@ class SalaryCompletionMonthDetail:
     effective_period_id: str = ""
     minimum_gap: Decimal = Decimal("0")  # In the salary input unit
     hourly_gap: Decimal = Decimal("0")
-    hours: Decimal = Decimal("0")  # Regular + OT, less unpaid_hours
+    hours: Decimal = Decimal("0")  # Regular + OT, less unpaid_hours, and holiday_hours
     unpaid_hours: Decimal = Decimal("0")  # Global pay: claimed in full in overtime, not here
+    holiday_hours: Decimal = Decimal("0")  # Holidays inside a monthly wage
     claim_amount: Decimal = Decimal("0")
 
 

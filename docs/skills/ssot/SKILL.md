@@ -67,7 +67,7 @@ SSOT.input {
     last_name: string?                   // שם משפחה — רשות
     birth_year: integer                  // שנת לידה — חובה (זכויות תלויות גיל). חסרה = לא מחשבים ולא מפיקים (PIPELINE.md, נתוני חובה)
     birth_date: date | null              // תאריך לידה מלא — רשות (משתמש 24.12.2026: אפשר להזין לקוח שהחל לעבוד לפני גיל 18, בלי גיל מינימום).
-                                         // השדה מופיע בטופס כשלפי השנה ייתכן שהעובד היה מתחת ל-18 בתחילת העבודה. כשהוזן, birth_year = השנה שלו.
+                                         // השדה מופיע בטופס כשלפי השנה ייתכן שהעובד היה מתחת ל-21 בתחילת העבודה (עד 25.12.2026: 18). קובע גם את גיל הזכאות לפנסיה ולהפרשות לפיצויים. כשהוזן, birth_year = השנה שלו.
                                          // יום ההולדת נקרא רק דרך worker_birthday (utils/age.py): התאריך המלא, ובלעדיו 1 בינואר של שנת הלידה
     // גילום נטו לברוטו בלבד (net-to-gross, משתמש 13.12.2026)
     residency: "resident" | "non_resident" | "area"   // ברירת מחדל: non_resident; area = תושב שטחים שהועסק באזור (התנחלות/אתר צבאי), משתמש 20.12.2026
@@ -213,6 +213,7 @@ SSOT.input {
   //   "pension": { "insured_at_start": false },   // תקופת המתנה של 6 חודשים (pension/SKILL.md §Waiting Period); משמש גם את הפרשות הפיצויים
   //   "near_year_dismissal": { "recreation": true },  // פוטר אחרי 11 חודשים: הבראה לשנה הראשונה (recreation/SKILL.md)
   //   "severance": { "deposit_periods": [{ "start": "2019-01-01", "end": "2020-12-31" }] },  // הפקדות בחלק מהתקופה (severance/SKILL.md §Section 14 by Deposit Periods)
+  //      לכל תקופה גם snap_ids ו-from_age: הצמדה לתקופת העסקה ו"החל מגיל 21", לטופס בלבד (25.12.2026)
   //   "industry": { "shift_work": true },         // מתכת מעל 20 עובדים: תוספת משמרות (industry-bonuses/SKILL.md §5)
   //   "industry": { "employer_size": "small" },   // מתכת: "large" = מעל 20 עובדים → industry = "metal_large" (נרמול קלט, PIPELINE.md שלב ⓪א)
   //   "other_right": { "custom_field": "value" }

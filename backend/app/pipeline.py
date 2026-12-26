@@ -74,7 +74,7 @@ from .modules.training_fund import compute_training_fund
 from .modules.travel import compute_travel
 from .modules.travel_time import compute_travel_time
 from .modules.travel_cost import FARE_INDUSTRIES, capped, cost_below_cap, day_costs, missing_details
-from .modules.salary_completion import compute_salary_completion
+from .modules.salary_completion import compute_salary_completion, paid_holiday_hours
 from .modules.seniority_bonus import compute_seniority_bonus
 from .modules.wage_supplements import compute_wage_supplements
 from .modules.industry_allowances import compute_industry_allowance
@@ -138,6 +138,7 @@ def _pension_eligibility(ssot: SSOT) -> PensionEligibility:
         employment_periods=inp.employment_periods or [],
         insured_at_start=pin.get("insured_at_start") is True,
         birth_year=inp.personal_details.birth_year if inp.personal_details else None,
+        birth_date=inp.personal_details.birth_date if inp.personal_details else None,
         gender=gender,
     )
 
@@ -1289,6 +1290,9 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 shifts=ssot.shifts or [],
                 right_enabled=ssot.input.right_toggles.get("salary_completion", {}).get("enabled", True),
                 base_treated_as_paid=bool(alt and alt.claim_scope == "premium_only"),
+                holiday_hours=paid_holiday_hours(
+                    ssot.pattern_holidays, ssot.effective_periods, ot_cfg.threshold_5day, ot_cfg.threshold_6day,
+                    youth_full_day, ot_cfg.adult_from) if ssot.effective_periods else None,
             )
 
         # Seniority bonus by the industry order (seniority-bonus/SKILL.md)

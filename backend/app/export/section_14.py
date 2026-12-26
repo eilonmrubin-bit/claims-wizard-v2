@@ -37,6 +37,12 @@ def deduction_label(sv: dict, rate: float) -> str:
     return f"בניכוי חלק הפיצויים שההפקדות באות במקומו לפי {LAW}{above}{where}{share}"
 
 
+def summary_label(sv: dict) -> dict:
+    """The label of the deduction in the summary, when it is only what was deposited before the order's age."""
+    age = sv.get("on_account_age")
+    return {"deduction_label": f"בניכוי סכומים שהופקדו לפני גיל {age}, על חשבון הפיצויים"} if age else {}
+
+
 def method_lines(sv: dict) -> list[str]:
     """The Excel explanation of the calculation."""
     if sv.get("path") == "section_14_falls":
@@ -44,8 +50,12 @@ def method_lines(sv: dict) -> list[str]:
     if sv.get("path") != "section_14_holds":
         return []
     spans = _periods(sv)
+    age = sv.get("on_account_age")
     top_up = ("נתבעת ההשלמה לפי השכר הקובע, בניכוי ההפקדות שמעבר לשיעור שבצו, שהופקדו על חשבונה." if _excess(sv)
-              else "נתבעת ההשלמה לפי השכר הקובע. הכספים שבקופה שייכים לעובד ואינם מנוכים.")
+              else "נתבעת ההשלמה לפי השכר הקובע. הכספים שבקופה שייכים לעובד ואינם מנוכים"
+                   + (", פרט לסכומים שהופקדו לפני גיל {age}." if age else ".").format(age=age))
+    if age:
+        top_up += f" סכומים שהופקדו לפני גיל {age}, לפני שחלה חובת הפקדה, מנוכים על חשבון הפיצויים."
     where = [f"סעיף 14 חל בתקופה שבה בוצעו ההפקדות ({spans}): {top_up}",
              "בתקופה שבה לא בוצעו הפקדות נתבעים הפיצויים במלואם, לפי השכר הקובע."
              ] if spans else [f"סעיף 14 חל על כל התקופה: {top_up}"]

@@ -86,6 +86,18 @@ def below_minimum(below: str) -> str:
                f"{ADVICE}, נפל שכרי {mine} בחודשים המפורטים להלן, ולכן אני זכאי להשלמת שכרי, כדלהלן:")
 
 
+def holiday_hours_included() -> str:
+    """After below_minimum: the hours of a monthly wage include its holidays (user, 25.12.2026)."""
+    return say(" במניין השעות נכללות גם שעות החגים, שמשכורתו החודשית של התובע שולמה גם בעדן.",
+               " במניין השעות נכללות גם שעות החגים, שמשכורתי החודשית שולמה גם בעדן.")
+
+
+def early_deposits(age: int, amount: str) -> str:
+    """Section 14 holds: what was deposited before the order's age, on account (severance/SKILL.md)."""
+    return say(f"בניכוי סכומים שהפקידה הנתבעת לפני שמלאו לתובע {age} שנה, על חשבון הפיצויים: {amount} ₪",
+               f"בניכוי סכומים שהפקידה הנתבעת לפני שמלאו לי {age} שנה, על חשבון הפיצויים: {amount} ₪")
+
+
 def permit_deduction(span: str, amount: str) -> str:
     return say(f"כמפורט לעיל, ניכתה הנתבעת שלא כדין משכר התובע את עלות אישורי העבודה, וזאת {span}, "
                f"ובעלות חודשית נומינלית של {amount} ₪.",

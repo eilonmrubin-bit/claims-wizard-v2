@@ -507,11 +507,12 @@ REGRESSION_CASES: list[dict] = [
     _on_site_case("general", "monthly", 22, place=None, name="lodging periods, place not stated, general"),
     _on_site_case("general", "monthly", 22, filing_date="2029-01-17", name="sleeping on site, general, limitation"),
     # 22.12.2026: a whole vacation day lost in the digits (125 of 166.67 days × 12 = 8.99999...).
-    # Neighbours: a day more and a day less, a six-day week
+    # Neighbours: a day more and a day less, a six-day week. Two breaks of up to 6 months (a longer one gives 240)
     *({**_period_case("2023-01-01", "2025-12-31", wage=50, wage_type="hourly", filing_date="2026-01-15",
                       name=f"vacation, exactly 9 days: break from {end}, week of {len(days)}"),
        "employment_periods": [{"id": "ep0", "start": "2023-01-01", "end": end},
-                              {"id": "ep1", "start": "2024-08-14", "end": "2025-12-31"}],
+                              {"id": "ep1", "start": "2024-08-01", "end": "2024-11-02"},
+                              {"id": "ep2", "start": "2024-11-14", "end": "2025-12-31"}],
        "work_patterns": [{"id": "wp0", "start": "2023-01-01", "end": "2025-12-31", "pattern_type": "weekly_simple",
                           "work_days": days, "default_shifts": [{"start_time": "08:00:00", "end_time": "16:24:00"}],
                           "default_breaks": [], "per_day": {}}]}
@@ -1007,6 +1008,27 @@ REGRESSION_CASES: list[dict] = [
                "visit_groups": [{"id": "w", "nights_per_visit": 2, "count": 1}]}] if then else [])]}}
       for ind in ("construction", "general")
       for a, b, then in (("2023-01-01", "2024-01-14", None), ("2023-03-08", "2024-01-16", "weekly"), ("2023-03-08", "2024-01-16", "monthly"))),
+    # 25.12.2026: the minimum on the holidays inside a monthly wage. Neighbours: the industries with a minimum of
+    # their own, a wage that does not cover the holiday, a worker under 18
+    *(_period_case("2023-01-01", "2024-12-31", industry=ind, wage=wage, wage_type=t, birth_year=1985, name=f"below the minimum, {ind}, {t}")
+      for ind in ("general", "construction", "cleaning") for wage, t in ((5000, "monthly"), (200, "daily"))),
+    _born(_period_case("2023-01-01", "2024-12-31", wage=3000, name="below the minimum, monthly, under 18"), "2006-06-15"),
+    # deposits for severance before the order's age, with and without a full birth date
+    *({**(_born(c, born) if born else c), "deductions_input": {"severance": deposits}}
+      for deposits in ("8640", "9000", "12000", "20000") for born in (None, "2003-05-16") for g in ("male", "female")
+      for c in [_period_case("2023-01-01", "2024-12-31", wage=6000, birth_year=2003, gender=g,
+                             name=f"severance deposits {deposits} before 21, {g}, born {born}")]),
+    # the duty to deposit starts inside a month (age, waiting period), and the deposits with it or a week later
+    *({**(_born(c, "2003-05-08") if young else c), "deductions_input": {"severance": deposits},
+       "right_specific_inputs": {"pension": {"insured_at_start": young}, "severance": {"deposit_periods": [{"start": day, "end": "2024-12-31"}]}}}
+      for young, days in ((True, ("2024-05-08", "2024-05-15")), (False, ("2023-07-15", "2023-07-22"))) for day in days
+      for deposits in ("3500", "9000")
+      for c in [_period_case("2023-01-15", "2024-12-31", wage=6000, birth_year=2003 if young else 1990,
+                             name=f"severance deposits {deposits} from {day}, young {young}")]),
+    # a break of more than six months inside a calendar year, and a shorter one
+    *({**_period_case("2022-06-01", "2024-06-30", birth_year=1985, name=f"vacation, a break until {back}"),
+       "employment_periods": [{"id": "ep0", "start": "2022-06-01", "end": "2023-03-31"}, {"id": "ep1", "start": back, "end": "2024-06-30"}]}
+      for back in ("2023-06-01", "2023-11-01")),
     # 25.12.2026: the 3% of a temporary worker follows the definition of a break. Neighbours: a short break in the
     # six months and after them, a break of exactly six months, a longer one, a first part of a few days
     *({**_period_case(spans[0][0], spans[-1][1], industry=ind, wage=9100, birth_year=1985, name=f"{ind}, 3% and a break: {spans}"),

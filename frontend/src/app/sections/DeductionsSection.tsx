@@ -2,8 +2,9 @@ import { Fragment } from 'react';
 import { InputNumber, Row, Col, Divider } from 'antd';
 import Field from '../../components/Field';
 import type { EditorSectionProps } from '../types';
-import DepositPeriods, { type DepositPeriod } from './DepositPeriods';
-import { rsiValue, withRsi } from './conditionFields';
+import DepositPeriods from './DepositPeriods';
+import { depositPeriodsOf } from '../depositDates';
+import { withRsi } from './conditionFields';
 import VacationUsedDays from '../../components/VacationUsedDays';
 import { readUsedDays } from '../../utils/vacationUsedDays';
 import { SENIORITY_BONUS_INDUSTRIES, industryAllowances } from '../seniorityBonus';
@@ -79,7 +80,8 @@ export default function DeductionsSection({ formData, updateField, updateDeducti
           {g.fields.some(f => f.right === WHOLE_PERIOD) && !ORDER_ONLY.includes(formData.termination_reason ?? '') && (
             <Col span={24}>
               <DepositPeriods
-                periods={(rsiValue(formData, 'severance', 'deposit_periods') as DepositPeriod[] | undefined) ?? []}
+                formData={formData}
+                periods={depositPeriodsOf(formData)}
                 onChange={(next) => updateField('right_specific_inputs',
                   withRsi(formData, 'severance', 'deposit_periods', next))}
               />

@@ -3,14 +3,45 @@
 See docs/skills/salary-completion/SKILL.md.
 """
 
+from datetime import date
 from decimal import Decimal
 
+from app.modules.pattern_hours import pattern_full_day
 from app.ssot import (
+    EffectivePeriod,
+    PatternHoliday,
     PeriodMonthRecord,
     SalaryCompletionMonthDetail,
     SalaryCompletionResult,
+    SalaryType,
     Shift,
 )
+
+Key = tuple[str, tuple[int, int]]  # (effective_period_id, month)
+
+
+def paid_holiday_hours(
+    holidays: list[PatternHoliday],
+    effective_periods: list[EffectivePeriod],
+    full_day_5: Decimal,
+    full_day_6: Decimal,
+    youth_full_day: Decimal | None = None,
+    adult_from: date | None = None,
+) -> dict[Key, Decimal]:
+    """Hours of the holidays that a monthly wage paid for (user, 25.12.2026): the pattern's hours of the
+    day, up to a legal full day. None when the employer deducted absences from the wage."""
+    full_day = {ep.id: pattern_full_day(ep, full_day_5, full_day_6) for ep in effective_periods
+                if ep.salary_type == SalaryType.MONTHLY and not ep.salary_absence_deduction}
+    hours: dict[Key, Decimal] = {}
+    for h in holidays:
+        if h.date is None or h.effective_period_id not in full_day:
+            continue
+        top = full_day[h.effective_period_id]
+        if youth_full_day and adult_from and h.date < adult_from:
+            top = min(top, youth_full_day)
+        key = (h.effective_period_id, (h.date.year, h.date.month))
+        hours[key] = hours.get(key, Decimal("0")) + min(h.pattern_hours, top)
+    return hours
 
 
 def _unpaid_hours(shifts: list[Shift]) -> dict[tuple[str, tuple[int, int]], Decimal]:
@@ -31,6 +62,7 @@ def compute_salary_completion(
     shifts: list[Shift],
     right_enabled: bool = True,
     base_treated_as_paid: bool = False,
+    holiday_hours: dict[Key, Decimal] | None = None,
 ) -> SalaryCompletionResult:
     """Minimum-wage gap × the hours the wage paid for, per PMR.
 
@@ -41,6 +73,7 @@ def compute_salary_completion(
         right_enabled: The claim's toggle
         base_treated_as_paid: The alternative calculation with the premium only: no hour is
             claimed in full, so the gap is due on every hour
+        holiday_hours: paid_holiday_hours: the gap is due on them too
     """
     result = SalaryCompletionResult()
     if not right_enabled:
@@ -52,7 +85,8 @@ def compute_salary_completion(
             continue
         hourly_gap = pmr.salary_hourly * pmr.minimum_gap / pmr.effective_amount
         unpaid_hours = unpaid.get((pmr.effective_period_id, pmr.month), Decimal("0"))
-        hours = pmr.total_regular_hours + pmr.total_ot_hours - unpaid_hours
+        of_holidays = (holiday_hours or {}).get((pmr.effective_period_id, pmr.month), Decimal("0"))
+        hours = pmr.total_regular_hours + pmr.total_ot_hours - unpaid_hours + of_holidays
         claim = hourly_gap * hours
         result.monthly_breakdown.append(SalaryCompletionMonthDetail(
             month=pmr.month,
@@ -61,6 +95,7 @@ def compute_salary_completion(
             hourly_gap=hourly_gap,
             hours=hours,
             unpaid_hours=unpaid_hours,
+            holiday_hours=of_holidays,
             claim_amount=claim,
         ))
         result.grand_total += claim

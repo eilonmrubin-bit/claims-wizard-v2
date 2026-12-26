@@ -1,11 +1,13 @@
 /**
  * Dates that follow the period they were taken from ("הצמדה", user decision 24.12.2026).
  * A pattern and a salary tier follow employment periods (`snap_ids`: first start to last end);
- * a lodging period follows one employment period or one pattern (`snap_to`, `snap_ref_id`).
+ * and so does a period of severance deposits, whose start can follow the age of the pension order instead
+ * (depositDates.ts); a lodging period follows one employment period or one pattern (`snap_to`, `snap_ref_id`).
  * Each date stands alone: it is attached while it equals the source's date, so typing another
  * date detaches it and leaves the other one attached. Nothing moves when a client is opened.
  */
 import type { EmploymentPeriod, LodgingPeriod, SSOTInput } from '../types';
+import { depositPeriodsOf, pensionAgeDate, type DepositPeriod } from './depositDates';
 
 interface Dated { id: string; start: string | null; end: string | null }
 interface Span { start: string; end: string }
@@ -42,7 +44,7 @@ function follow<T extends Dated>(item: T, ids: string[], before: Dated[], after:
   return (start ?? '') === (item.start ?? '') && (end ?? '') === (item.end ?? '') ? item : { ...item, start, end };
 }
 
-type Followers = { id: string; start: string; end: string; snap_ids?: string[] };
+export type Followers = { id: string; start: string; end: string; snap_ids?: string[] };
 
 /** Drops links to deleted periods, and a link that no date follows any more */
 function prune<T extends Followers>(item: T, periods: EmploymentPeriod[]): T {
@@ -58,6 +60,34 @@ function prune<T extends Followers>(item: T, periods: EmploymentPeriod[]): T {
 
 /** The form after an edit, with every attached date moved along */
 export function settleSnaps(prev: SSOTInput, next: SSOTInput): SSOTInput {
+  return settleDeposits(prev, settlePeriods(prev, next));
+}
+
+/** The severance deposit periods, by the employment periods and by the age */
+function settleDeposits(prev: SSOTInput, next: SSOTInput): SSOTInput {
+  const rows = depositPeriodsOf(next);
+  if (!rows.some((r) => r.from_age || r.snap_ids)) return next;
+  const [was, is] = [pensionAgeDate(prev), pensionAgeDate(next)];
+  const moved = keep(rows, (row) => {
+    const item = { ...row, id: '' };
+    const followed = prune(follow(item, item.snap_ids ?? [], prev.employment_periods, next.employment_periods), next.employment_periods);
+    let out: DepositPeriod = followed;
+    if (row.from_age) {
+      // attached while the start is that birthday (a birth year being typed gives none for a moment);
+      // a start typed by hand detaches it
+      const byAge = !was || row.start === was || row.start === is;
+      out = { ...followed, start: byAge && is ? is : row.start, from_age: byAge || undefined };
+    }
+    const same = out.start === row.start && out.end === row.end && out.snap_ids === row.snap_ids && out.from_age === row.from_age;
+    return same ? row : { start: out.start, end: out.end, snap_ids: out.snap_ids, from_age: out.from_age };
+  });
+  if (moved === rows) return next;
+  const rsi = next.right_specific_inputs;
+  return { ...next, right_specific_inputs: { ...rsi, severance: { ...rsi.severance, deposit_periods: moved } } };
+}
+
+/** The patterns, the salary tiers and the lodging periods */
+function settlePeriods(prev: SSOTInput, next: SSOTInput): SSOTInput {
   const before = prev.employment_periods;
   const after = next.employment_periods;
   if (before === after && prev.work_patterns === next.work_patterns

@@ -124,7 +124,7 @@ The general order covers a worker from **age 21 (a woman from 20)**. That age is
 | metal | 18 (the order's definition of "עובד") |
 | construction, cleaning, agriculture, gardening, garages | none |
 
-Only the birth year is known: the birthday is taken as 1 January (`age_from = date(birth_year + age, 1, 1)`); gender from `claim_document.plaintiff_gender`. The birth year is required: without it nothing is calculated (PIPELINE.md §נתוני חובה, user 22.12.2026).
+The birthday is the full birth date when it was entered (user decision 25.12.2026), and 1 January of the birth year when only the year is known (`worker_birthday`, `date_of_age` in utils/age.py). A birthday inside a month: by the days from it on; gender from `claim_document.plaintiff_gender`. The birth year is required: without it nothing is calculated (PIPELINE.md §נתוני חובה, user 22.12.2026).
 
 ```
 eligible_from = max(waiting_end, age_from)    // either may be absent

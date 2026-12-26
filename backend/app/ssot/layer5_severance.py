@@ -203,10 +203,14 @@ class SeveranceData:
     section_14_excess: Decimal = Decimal("0")
     section_14_partial: bool = False
     deposit_periods: list[dict[str, date]] = field(default_factory=list)
+    # Section 14 holds: deposits made before the order's minimum age, credited on account of the severance
+    # of those months (= deduction_override), and that age (user, 25.12.2026)
+    on_account: Decimal = Decimal("0")
+    on_account_age: int | None = None
 
     # Final Claim
     claim_before_deductions: Decimal = Decimal("0")
-    deduction_override: Decimal | None = None  # 0 for path A, null for B/C
+    deduction_override: Decimal | None = None  # on_account for path A, null for B/C
     total_claim: Decimal = Decimal("0")
 
     # Monthly Breakdown (for limitation module)

@@ -113,10 +113,10 @@ describe('birth year and workers under 18', () => {
     expect(minorAgeAtStart(form(2002, '2020-01-15', '2002-01-16'))).toBe(17);
     expect(minorAgeAtStart(form(1980))).toBeUndefined();
   });
-  it('asks for the full date only when the worker may have been under 18', () => {
+  it('asks for the full date only when the worker may have been under 21', () => {
     expect(asksBirthDate(form(2006))).toBe(true);
-    expect(asksBirthDate(form(2002))).toBe(true);
-    expect(asksBirthDate(form(2001))).toBe(false);
-    expect(asksBirthDate(form(2001, '2020-01-15', '2001-05-05'))).toBe(true);
+    expect(asksBirthDate(form(1999))).toBe(true);
+    expect(asksBirthDate(form(1998))).toBe(false);
+    expect(asksBirthDate(form(1998, '2020-01-15', '1998-05-05'))).toBe(true);
   });
 });
