@@ -51,6 +51,12 @@ def test_a_week_shared_with_monthly_lodging_is_covered_in_part():
     assert _days(case, 2021, 6) == 9  # 4 + 2 (23 and 26.6) + 3 (27, 29 and 30.6)
 
 
+def test_a_month_with_a_single_work_day_is_one_trip():
+    """Mondays only. In September 2021 all of them but 13.9 are holidays: out or back, not both."""
+    case = _case("2021-03-11", "2021-10-09", [1], DAY, [("2021-05-20", "2021-09-30", "monthly", 1, [(4, 1)])], holidays=False)
+    assert _days(case, 2021, 9) == 1
+
+
 def test_a_week_touched_on_a_free_day_does_not_open_the_cycle():
     """Three-week cycles from Saturday 4.4.2020, a free day: the first cycle begins on Sunday 5.4."""
     case = _case("2020-03-18", "2020-08-31", [0, 2, 3, 4, 5], DAY, [("2020-04-04", "2020-06-29", "weekly", 3, [(4, 1)])])

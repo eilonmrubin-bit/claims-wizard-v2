@@ -282,7 +282,8 @@ Total non-visit work days = work_days - nights - visits (can be negative when lo
 Net = 2×visits + max(0, work_days - nights - visits) = max(2×visits, work_days + visits - nights).
 
 **Exception:** A single work day (e.g., at employment boundaries) represents only departure
-OR return, not both → returns 1, not the floor of 2×visits.
+OR return, not both → returns 1, not the floor of 2×visits. The same in a week, in a block of weeks and in a calendar month
+(a worker of one day a week, in a month whose other work days are holidays).
 
 ### Verification table
 
