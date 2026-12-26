@@ -18,6 +18,7 @@ SECOND, NIGHT = "second_shift", "night_shift"
 # The order's clock ranges (order 1973 §2): start, end (after midnight: the next day)
 DAY_RANGE, SECOND_RANGE, NIGHT_RANGE = (6, 17), (14, 22), (22, 30)
 NIGHT_MIN_HOURS = Decimal("2")  # order 1973 §9, note
+TIER1_HOURS = Decimal("2")  # overtime skill: the first two overtime hours of a shift
 OVERTIME_RATES = (Decimal("1"), Decimal("1.25"), Decimal("1.5"))
 
 
@@ -45,9 +46,11 @@ def supplement_hours(shift: Shift, rule: dict) -> Decimal:
     125% / 150%), the order's fixed time on a shortened one, nothing on a shorter one."""
     hours = shift.net_hours or ZERO
     if hours >= Decimal(str(rule["full_shift_hours"])):
-        tiers = (shift.non_rest_regular_hours + shift.rest_window_regular_hours,
-                 shift.non_rest_ot_tier1_hours + shift.rest_window_ot_tier1_hours,
-                 shift.non_rest_ot_tier2_hours + shift.rest_window_ot_tier2_hours)
+        # The first two overtime hours count 125% in the weekly rest too: there stage 7.5 books them with the
+        # 150% hours only for the price of the overtime (metal: 200% for every hour of rest)
+        regular = shift.non_rest_regular_hours + shift.rest_window_regular_hours
+        overtime = hours - regular
+        tiers = (regular, min(overtime, TIER1_HOURS), max(overtime - TIER1_HOURS, ZERO))
         return Decimal(str(rule["rate"])) * sum((h * r for h, r in zip(tiers, OVERTIME_RATES)), ZERO)
     if hours >= Decimal(str(rule["short_shift_hours"])):
         return Decimal(int(rule["short_shift_minutes"])) / 60

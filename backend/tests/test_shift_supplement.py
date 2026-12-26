@@ -57,6 +57,22 @@ def test_no_supplement(begins, ends):
     assert not _run(begins, ends)["rights_results"]["shift_supplement"]["entitled"]
 
 
+@pytest.mark.parametrize("begins, ends, hours, days, kw", [
+    ("01:00:00", "10:00:00", 0.425 * (7 + 2 * 1.25), [0, 1, 2, 3, 4], {"worked_on_holidays": True}),
+    ("20:00:00", "07:00:00", 0.425 * (7 + 2 * 1.25 + 2 * 1.5), [0, 1, 5], {}),  # Friday night: the weekly rest
+])
+def test_overtime_on_a_holiday_or_in_the_weekly_rest(begins, ends, hours, days, kw):
+    """The first two overtime hours count 125% there too, though the overtime itself is paid 200% (26.12.2026)."""
+    c = {**_case(begins, ends), **kw}
+    c["work_patterns"][0]["work_days"] = days
+    s = client.post("/calculate", json=c).json()["ssot"]
+    assert any(float(x["rest_window_ot_tier2_hours"]) > 0 for x in s["shifts"]), "no overtime in the rest window"
+    rows = s["rights_results"]["shift_supplement"]["monthly_breakdown"]
+    assert rows
+    for m in rows:
+        assert m["base"] / m["shifts"] == pytest.approx(hours, abs=1e-6), m["month"]
+
+
 def test_breaks_are_not_working_hours():
     kinds, per_shift = _hours_per_shift("14:00:00", "22:30:00", breaks=[("18:00:00", "19:00:00")])
     assert kinds == {"second_shift"} and per_shift == pytest.approx(5 / 3, abs=1e-6)  # 8.5 less a break = 7.5

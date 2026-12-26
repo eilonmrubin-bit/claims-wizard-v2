@@ -91,7 +91,9 @@ workers, not office staff, so the claim is made only when the switch is on.
 | from 7.5 (second) / 6.5 (night) up to 8 | 1:40 h | 2:45 h |
 | less | 0 (not claimed) | 0 (not claimed) |
 
-`W = regular hours + 1.25 × tier-1 hours + 1.5 × tier-2 hours`, the shift's own tiers from the overtime pipeline.
+`W = regular hours + 1.25 × the first two overtime hours of the shift + 1.5 × its other overtime hours`. The same in the
+weekly rest and on a holiday: there overtime stage 7.5 books the first two with the tier-2 hours, only for the price of
+the overtime (200%), so the tiers are taken from the total overtime of the shift and not from the shift's tier fields.
 The night rate is on the whole shift, by the wording of the order. An hour in the weekly rest or on a holiday gets no
 larger supplement.
 

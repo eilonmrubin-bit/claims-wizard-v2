@@ -1121,6 +1121,12 @@ REGRESSION_CASES: list[dict] = [
                     name="metal shifts: monthly wage, short night",
                     right_specific_inputs={"industry": {"employer_size": "large", "shift_work": True}}),
      "work_patterns": [_shift_pattern("wp0", "2022-01-01", "2023-08-20", "23:00:00", "05:45:00")]},
+    # Overtime of a shift on a holiday and in the weekly rest: the first two hours still count 125% (26.12.2026)
+    {**_period_case("2022-01-01", "2023-08-20", wage=45, wage_type="hourly", industry="metal",
+                    name="metal shifts: night overtime on holidays and on Friday",
+                    right_specific_inputs={"industry": {"employer_size": "large", "shift_work": True}}),
+     "worked_on_holidays": True,
+     "work_patterns": [{**_shift_pattern("wp0", "2022-01-01", "2023-08-20", "20:00:00", "07:00:00"), "work_days": [0, 1, 2, 5]}]},
     {**_period_case("2022-01-01", "2023-08-20", wage=45, wage_type="hourly", industry="metal",
                     name="metal shifts: not marked", right_specific_inputs={"industry": {"employer_size": "large"}}),
      "work_patterns": [_shift_pattern("wp0", "2022-01-01", "2023-08-20", "22:00:00", "06:00:00")]},
