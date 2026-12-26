@@ -19,6 +19,7 @@ RULINGS = set("""
     safia salah salman samer_halil sasson sauchenkov shabtai sharari sharawna sharawna_national sharkia
     sheikh sheleg_lavan shimshilashvili shriki shuhadi sidom strauss swaiti tabib_zada taha taha_garages tal
     tawil tesfo tiyulei toma tsagai waxman woldegergis xue_bin yafe yasin yitzhaki zalum zarzagi zerezgi
+    lempel sadaka sarkisov
 """.split())
 
 

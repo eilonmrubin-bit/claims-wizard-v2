@@ -45,6 +45,7 @@ RIGHT_NAMES = {
     "training_fund": "קרן השתלמות", "recreation": "הבראה", "vacation": "חופשה", "holidays": "דמי חגים",
     "travel": "דמי נסיעות", "salary_completion": "השלמה לשכר מינימום", "meal_allowance": 'אש"ל',
     "daily_meals": 'אש"ל ליום עבודה', "travel_time": "זמן נסיעה",
+    "shift_supplement": "תוספת משמרות",
     "seniority_bonus": "תוספת ותק", "annual_grant": "מענק שנתי", "meal_money": "דמי כלכלה",
     "family_allowance": "תוספת משפחה", "unlawful_deductions": "ניכויים שלא כדין",
 }

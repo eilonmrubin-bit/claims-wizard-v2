@@ -266,7 +266,7 @@ def get_minimum_wage(month: tuple[int, int]) -> MinimumWage:
 
 ## 3א. construction_tariff — שכר תעריפי בבנייה
 
-`backend/data/construction_tariff.csv`: `effective_date,scheme,role,grade,monthly` (role: worker / foreman / renovation). `settings.json` → `daily_meals_config`: אש"ל ליום עבודה לעובד שיפוצים (meal-allowance §14), `travel_time_config`: 50 הק"מ הראשונים בזמן הנסיעה (travel §Travel Time). סכמה, ערכים ומקורות: סקיל construction-tariff.
+`backend/data/construction_tariff.csv`: `effective_date,scheme,role,grade,monthly` (role: worker / foreman / renovation). `settings.json` → `daily_meals_config`: אש"ל ליום עבודה לעובד שיפוצים (meal-allowance §14), `shift_supplement_config`: תוספת משמרות במתכת מעל 20 עובדים (industry-bonuses §5), `travel_time_config`: 50 הק"מ הראשונים בזמן הנסיעה (travel §Travel Time). סכמה, ערכים ומקורות: סקיל construction-tariff.
 
 ### localities — אומדן מרחק בין יישובים
 
@@ -513,6 +513,7 @@ backend/settings.json
       "meal_allowance": "general",
       "daily_meals": "general",
       "travel_time": "general",
+      "shift_supplement": "general",
       "seniority_bonus": "general",
       "annual_grant": "general",
       "meal_money": "general",

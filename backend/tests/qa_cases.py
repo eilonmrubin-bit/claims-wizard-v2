@@ -242,6 +242,11 @@ def _period_case(start: str, end: str, **kw) -> dict:
     return c
 
 
+def _shift_pattern(pid: str, start: str, end: str, begins: str, ends: str) -> dict:
+    return {"id": pid, "start": start, "end": end, "pattern_type": "weekly_simple", "work_days": [0, 1, 2, 3, 4],
+            "default_shifts": [{"start_time": begins, "end_time": ends}], "default_breaks": []}
+
+
 def _born(c: dict, day: str) -> dict:
     c["personal_details"].update(birth_date=day, birth_year=int(day[:4]))
     return c
@@ -1104,6 +1109,27 @@ REGRESSION_CASES: list[dict] = [
      "employment_periods": [{"id": "ep0", "start": "2018-01-01", "end": "2021-06-30"}, {"id": "ep1", "start": "2023-02-01", "end": "2023-11-15"}],
      "deductions_input": {"severance": "26000"},
      "right_specific_inputs": {"severance": {"deposit_periods": [{"start": "2018-07-01", "end": "2020-12-31"}, {"start": "2023-08-01", "end": "2023-08-20"}]}}},
+    # 25.12.2026, shift supplement (metal, more than 20 workers): two kinds of shift, limitation inside the
+    # period, a paid sum, a wage change, short and overtime shifts. Neighbour: the switch is off.
+    {**_period_case("2017-02-15", "2023-08-20", wage=45, wage_type="hourly", industry="metal", filing_date="2025-06-15",
+                    name="metal shifts: night, then second",
+                    right_specific_inputs={"industry": {"employer_size": "large", "shift_work": True}},
+                    deductions_input={"shift_supplement": "5000"}),
+     "work_patterns": [_shift_pattern("wp0", "2017-02-15", "2020-12-31", "22:00:00", "06:00:00"),
+                       _shift_pattern("wp1", "2021-01-01", "2023-08-20", "14:00:00", "23:30:00")]},
+    {**_period_case("2022-01-01", "2023-08-20", wage=9500, industry="metal", gender="female",
+                    name="metal shifts: monthly wage, short night",
+                    right_specific_inputs={"industry": {"employer_size": "large", "shift_work": True}}),
+     "work_patterns": [_shift_pattern("wp0", "2022-01-01", "2023-08-20", "23:00:00", "05:45:00")]},
+    # Overtime of a shift on a holiday and in the weekly rest: the first two hours still count 125% (26.12.2026)
+    {**_period_case("2022-01-01", "2023-08-20", wage=45, wage_type="hourly", industry="metal",
+                    name="metal shifts: night overtime on holidays and on Friday",
+                    right_specific_inputs={"industry": {"employer_size": "large", "shift_work": True}}),
+     "worked_on_holidays": True,
+     "work_patterns": [{**_shift_pattern("wp0", "2022-01-01", "2023-08-20", "20:00:00", "07:00:00"), "work_days": [0, 1, 2, 5]}]},
+    {**_period_case("2022-01-01", "2023-08-20", wage=45, wage_type="hourly", industry="metal",
+                    name="metal shifts: not marked", right_specific_inputs={"industry": {"employer_size": "large"}}),
+     "work_patterns": [_shift_pattern("wp0", "2022-01-01", "2023-08-20", "22:00:00", "06:00:00")]},
     # 25.12.2026, the Shabbat check against an independent recalculation: a pattern that runs over a break
     # (the break's weeks were counted in the vacation), weeks of 5 and 6 days in turn with an employment that
     # starts mid-week, an employment that begins or ends on a day off (the month has no work: it is not a

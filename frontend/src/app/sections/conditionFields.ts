@@ -1,5 +1,5 @@
 // Per-case conditions read from right_specific_inputs (user decisions 17.12.2026):
-// pension.insured_at_start, near_year_dismissal.recreation, industry.employer_size.
+// pension.insured_at_start, near_year_dismissal.recreation, industry.employer_size, industry.shift_work.
 import type { SSOTInput as FormData } from '../../types';
 
 type Rsi = Record<string, Record<string, unknown>>;

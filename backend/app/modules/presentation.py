@@ -236,6 +236,8 @@ def compute_presentation(
             ("meal_allowance", rights_results.meal_allowance, lambda r: meal_allowance_lines(r, share, lim)),
             ("daily_meals", rights_results.daily_meals, lambda r: allowance_lines(r, share, lim, "daily_meals")),
             ("travel_time", rights_results.travel_time, lambda r: travel_time_lines(r, share, lim, input)),
+            ("shift_supplement", rights_results.shift_supplement,
+             lambda r: allowance_lines(r, share, lim, "shift_supplement")),
             ("seniority_bonus", rights_results.seniority_bonus, lambda r: seniority_bonus_lines(r, share, lim)),
             ("annual_grant", rights_results.annual_grant, lambda r: allowance_lines(r, share, lim, "annual_grant")),
             ("meal_money", rights_results.meal_money, lambda r: allowance_lines(r, share, lim, "meal_money")),

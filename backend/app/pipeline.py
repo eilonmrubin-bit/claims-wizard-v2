@@ -79,6 +79,7 @@ from .modules.seniority_bonus import compute_seniority_bonus
 from .modules.wage_supplements import compute_wage_supplements
 from .modules.industry_allowances import compute_industry_allowance
 from .modules.daily_meals import compute_daily_meals
+from .modules.shift_supplement import compute_shift_supplement
 from .modules.lodging_demand import lodging_demand
 from .modules.meal_allowance import compute_meal_allowance
 from .utils.static_data import get_static_data
@@ -1424,6 +1425,17 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 shifts=ssot.shifts or [],
                 nights={mb.month: mb.nights for mb in lodged.monthly_breakdown} if lodged and lodged.entitled else {},
                 right_enabled=_right_enabled(ssot, "daily_meals"),
+            )
+
+        # The shifts of a metal plant with more than 20 workers (industry-bonuses/SKILL.md §5)
+        if ssot.period_month_records:
+            ssot.rights_results.shift_supplement = compute_shift_supplement(
+                industry=ssot.input.industry,
+                config=(get_static_data().settings.industry_allowances_config.get("shift_supplement") or {}).get(ssot.input.industry),
+                shift_work=((ssot.input.right_specific_inputs or {}).get("industry") or {}).get("shift_work") is True,
+                shifts=ssot.shifts or [],
+                period_month_records=ssot.period_month_records,
+                right_enabled=_right_enabled(ssot, "shift_supplement"),
             )
 
         # The alternative calculation: overtime re-priced by the chosen options, after every

@@ -1,3 +1,6 @@
+import { rsiValue } from './sections/conditionFields';
+import type { SSOTInput as FormData } from '../types';
+
 // Industries whose extension order gives a seniority bonus (backend settings.json
 // "seniority_bonus_config"; keep in sync)
 export const SENIORITY_BONUS_INDUSTRIES = ['cleaning', 'metal', 'garages', 'agriculture', 'gardening'];
@@ -16,5 +19,16 @@ export const INDUSTRY_ALLOWANCES: Record<string, { right: string; label: string 
 };
 // Renovation workers only (construction order, the renovation chapter)
 const RENOVATION = [{ right: 'daily_meals', label: 'אש״ל ליום עבודה' }, { right: 'travel_time', label: 'זמן נסיעה' }];
-export const industryAllowances = (form: { industry: string; is_renovation_worker?: boolean }) =>
-  form.industry === 'construction' && form.is_renovation_worker ? RENOVATION : INDUSTRY_ALLOWANCES[form.industry] ?? [];
+const SHIFT_SUPPLEMENT = [{ right: 'shift_supplement', label: 'תוספת משמרות' }];  // metal, more than 20 workers
+type AllowanceForm = Pick<FormData, 'industry'> & Partial<Pick<FormData, 'is_renovation_worker' | 'right_specific_inputs'>>;
+
+/** The shifts question is asked only of a metal plant with more than 20 workers */
+export const asksShiftWork = (form: AllowanceForm) => form.industry === 'metal'
+  && rsiValue(form as FormData, 'industry', 'employer_size') === 'large';
+export const worksInShifts = (form: AllowanceForm) => asksShiftWork(form)
+  && rsiValue(form as FormData, 'industry', 'shift_work') === true;
+
+export const industryAllowances = (form: AllowanceForm) => {
+  if (form.industry === 'construction' && form.is_renovation_worker) return RENOVATION;
+  return worksInShifts(form) ? SHIFT_SUPPLEMENT : INDUSTRY_ALLOWANCES[form.industry] ?? [];
+};

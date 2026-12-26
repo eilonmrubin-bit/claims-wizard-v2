@@ -153,17 +153,19 @@ class IndustryAllowanceMonthDetail:
     """One PMR of an industry allowance (industry-bonuses/SKILL.md)."""
     month: tuple[int, int] = (0, 0)
     effective_period_id: str = ""
-    basis: str = ""  # "work_days" | "monthly_wage" | "job_scope"
-    base: Decimal = Decimal("0")  # work days / monthly wage × scope / job scope
-    rate: Decimal = Decimal("0")  # ₪ per day / share of the wage / ₪ per month
+    basis: str = ""  # "work_days" | "monthly_wage" | "job_scope" | "second_shift" | "night_shift"
+    base: Decimal = Decimal("0")  # work days / monthly wage × scope / job scope / supplement hours
+    rate: Decimal = Decimal("0")  # ₪ per day / share of the wage / ₪ per month / hourly wage
     claim_amount: Decimal = Decimal("0")
+    shifts: int = 0  # shift supplement only: the shifts of the month and their working hours
+    shift_hours: Decimal = Decimal("0")
 
 
 @dataclass
 class IndustryAllowanceResult:
     """Annual grant / meal money / family allowance by the industry's extension order."""
     entitled: bool = False
-    right_id: str = ""  # "annual_grant" | "meal_money" | "family_allowance" | "daily_meals"
+    right_id: str = ""  # "annual_grant" | "meal_money" | "family_allowance" | "daily_meals" | "shift_supplement"
     industry: str = ""
     source: str = ""  # legal source, shown as a tooltip in the results
     spouse_status: str = ""  # family allowance only: "not_working" | "working"

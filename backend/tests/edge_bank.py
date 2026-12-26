@@ -92,6 +92,9 @@ FACETS: dict[str, dict] = {
                                                "metal_large", "wood", "wood_large", "garages", "halls")} | {
         "metal, over 20": lambda c: (c.update(industry="metal"),
                                      c["right_specific_inputs"].update(industry={"employer_size": "large"})),
+        "metal, over 20, shifts": lambda c: (c.update(industry="metal"),
+                                             c["right_specific_inputs"].update(
+                                                 industry={"employer_size": "large", "shift_work": True})),
         "construction foreman": _set(industry="construction", is_construction_foreman=True),
         "renovation worker": _set(industry="construction", is_renovation_worker=True, employer_meal_days=2),
         "renovation worker, far sites": _set(industry="construction", is_renovation_worker=True, work_sites=[
@@ -263,7 +266,8 @@ FACETS: dict[str, dict] = {
 }
 
 PAID_RIGHTS = ("overtime", "holidays", "vacation", "severance", "pension", "recreation", "training_fund", "travel",
-               "salary_completion", "meal_allowance", "daily_meals", "travel_time", "seniority_bonus")
+               "salary_completion", "meal_allowance", "daily_meals", "travel_time", "seniority_bonus",
+               "shift_supplement")
 
 
 # ----------------------------------------------------------------------------- a whole case

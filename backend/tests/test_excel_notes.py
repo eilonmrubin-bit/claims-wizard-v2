@@ -89,7 +89,8 @@ def test_a_ruling_note_is_less_than_a_line(key):
 
 def test_every_excel_note_is_used():
     assert set(legal_text().excel) == {"overtime.rest_ot", "overtime.youth", "recreation.near_year",
-                                       "vacation.five_day", "travel.lodging", "recreation.restart"}
+                                       "vacation.five_day", "travel.lodging", "recreation.restart",
+                                       "shift_supplement.overtime", "shift_supplement.whole_shift"}
 
 
 def test_adult_fired_no_foreign_sources():
@@ -183,3 +184,15 @@ def test_the_dispute_on_who_demanded_the_lodging_is_not_in_the_excel(demand):
     c["work_patterns"][0]["default_shifts"] = [{"start_time": "07:00:00", "end_time": "17:30:00"}]
     text = _sheets(c)["אשל"]
     assert "הערת אגב" not in text and "על העובד להראות" not in text
+
+
+def test_shift_supplement_cites_only_what_it_used():
+    """Overtime ruling only with overtime, the night ruling only with night shifts."""
+    def sheet(begins, ends):
+        c = _period_case("2022-01-02", "2022-12-31", wage=45, wage_type="hourly", industry="metal",
+                         right_specific_inputs={"industry": {"employer_size": "large", "shift_work": True}})
+        c["work_patterns"][0]["default_shifts"] = [{"start_time": begins, "end_time": ends}]
+        return _sheets(c)["תוספת משמרות"]
+    night, second = sheet("21:00:00", "07:00:00"), sheet("14:00:00", "21:30:00")
+    assert "למפל" in night and "צדקה" in night and "למפל" not in _source(night)
+    assert "למפל" not in second and "צדקה" not in second
