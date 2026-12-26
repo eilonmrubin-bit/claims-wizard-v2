@@ -67,6 +67,9 @@ def parse_effective_period(d: dict) -> EffectivePeriod:
         pattern_default_breaks=[parse_time_range(b) for b in d.get("pattern_default_breaks", [])],
         pattern_per_day=per_day,
         pattern_daily_overrides=daily_overrides,
+        pattern_cycle_six_day_week=d.get("pattern_cycle_six_day_week"),
+        pattern_cycle_weekly_hours=(Decimal(str(d["pattern_cycle_weekly_hours"]))
+                                    if d.get("pattern_cycle_weekly_hours") is not None else None),
         salary_amount=Decimal(str(d.get("salary_amount", 0))),
         salary_type=SalaryType(d.get("salary_type", "hourly")),
         salary_net_or_gross=NetOrGross(d.get("salary_net_or_gross", "gross")),

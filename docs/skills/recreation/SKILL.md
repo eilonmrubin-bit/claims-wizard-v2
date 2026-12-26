@@ -173,12 +173,14 @@ Round to 2 decimal places only in final display.
 
 Each year's `payment_due` = the last day its recreation was to be paid on. Limitation (limitation/SKILL.md §Filtering Results) goes by it alone: due inside the window, the year is claimed whole; due before it, the year is time-barred. Source: ע"ע 36041-10-21 דינמיקה נ' מסודה, paras 14–18 (the year 9.2010–8.2011, due in the summer of 2011, claimed whole in a claim of May 2018).
 
-1. The end of the payment season that **began inside the work year**. Season: `recreation_config.payment_months`, June–September by default (construction §40: with the wages of July–September, the same end); halls §45: August. Every full year holds exactly one.
+1. The end of the payment season that **began inside the work year**. Season: `recreation_config.payment_months`, June–September by default (construction §40: with the wages of July–September, the same end); halls §45: August. Every full year without a break holds exactly one; with two, the later.
 2. The year that completes the waiting period: not before its last day.
 3. The last year of an employment: not after the employment's last day; a year with no season in it, its last day.
 4. Cleaning, a worker paid by the hour at the end of the year (`hourly_paid_monthly`, order §11(ה)): `payment_due = null`, paid with every wage, so the months go one by one. A monthly or daily cleaning worker: rules 1–3.
 
 Which summer belongs to a work year that starts in the middle of a calendar year is not decided in general by the ruling; rule 1 (the summer inside the year) is the reading of its facts.
+
+**A work year with two seasons** (a break of up to 6 months lengthens the year): the end of the **second** one (user decision 26.12.2026; the ruling does not deal with it). Until then the year was not completed. Example: work from 5.2018, a break 9.2018–1.2019, the year ended in 9.2019 → due at the end of 9.2019, not of 9.2018.
 
 ---
 

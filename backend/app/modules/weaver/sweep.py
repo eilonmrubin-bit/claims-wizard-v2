@@ -230,6 +230,8 @@ def build_effective_periods(
             pattern_default_breaks=default_breaks,
             pattern_per_day=per_day,
             pattern_daily_overrides=daily_overrides,
+            pattern_cycle_six_day_week=getattr(wp, 'cycle_six_day_week', None),
+            pattern_cycle_weekly_hours=getattr(wp, 'cycle_weekly_hours', None),
             salary_amount=st.amount if hasattr(st, 'amount') else Decimal("0"),
             salary_type=st.type if hasattr(st, 'type') else None,
             salary_net_or_gross=st.net_or_gross if hasattr(st, 'net_or_gross') else None,

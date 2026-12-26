@@ -57,6 +57,9 @@ class HolidayYearResult:
     holidays: list[HolidayEntry] = field(default_factory=list)
     election_day_entitled: bool = False
     election_day_value: Decimal | None = None
+    # Written by the limitation phase: he worked, inside the claim period, on a wage that gives the
+    # day of choice (holidays/SKILL.md §Industry Rules)
+    election_day_claimed: bool | None = None
     total_entitled_days: int = 0
     total_claim: Decimal = Decimal("0")
     # Written by the limitation phase (display only): holidays dated inside the window

@@ -213,7 +213,10 @@ def _remove_holidays_from_pattern(daily_records, is_worked=None, may_day: bool =
         if is_worked is None or not is_worked(h.holiday_id, h.gregorian_date.year)
     }
     if may_day:  # wood up to 20 workers: a paid holiday like the others (holidays/SKILL.md)
-        holiday_by_date |= {date(y, 5, 1): MAY_DAY_NAME for y in years if is_worked is None or not is_worked("may_day", y)}
+        # Independence Day on 1 May: that day follows the mark of Independence Day
+        listed = {h.gregorian_date for y in years for h in static_data.get_holiday_dates(y)}
+        holiday_by_date |= {date(y, 5, 1): MAY_DAY_NAME for y in years
+                            if date(y, 5, 1) not in listed and (is_worked is None or not is_worked("may_day", y))}
     removed = []
     for dr in daily_records:
         name = holiday_by_date.get(dr.date)
@@ -1078,6 +1081,11 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 and ep.salary_absence_divisor_days and ep.salary_absence_divisor_days > 0
             }
 
+            # The periods on a monthly wage, where the order gives the day of choice to a worker
+            # paid by the day only (user decision 26.12.2026)
+            no_extra_day = {ep.id for ep in ssot.effective_periods
+                            if hol_rules.extra_day_daily_only and ep.salary_type == SalaryType.MONTHLY}
+
             def is_monthly_excluded(d: date) -> bool:
                 if include_monthly:
                     return False
@@ -1116,6 +1124,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             def get_max_daily_salary_in_year(year: int) -> Decimal:
                 max_salary = Decimal("0")
                 for pmr in ssot.period_month_records:
+                    if pmr.effective_period_id in no_extra_day:
+                        continue
                     if pmr.month[0] == year and pmr.salary_daily > max_salary:
                         max_salary = pmr.salary_daily
                 return max_salary
@@ -1123,6 +1133,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             def is_employed_in_year(year: int) -> bool:
                 # Election day: employed in the year after passing the seniority gate
                 return any(dr.date.year == year and not is_before_seniority(dr.date)
+                           and dr.effective_period_id not in no_extra_day
                            for dr in ssot.daily_records)
 
             holidays_result = calculate_all_years(

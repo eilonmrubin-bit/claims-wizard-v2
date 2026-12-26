@@ -236,7 +236,7 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
             claim += hd["claim_amount"] * fr
         if y.get("election_day_entitled") and y.get("election_day_value"):
             # A year wholly before the claim period is time-barred: not shown, nothing claimed
-            barred = ws_start is not None and y["year"] < ws_start.year
+            barred = (ws_start is not None and y["year"] < ws_start.year) or y.get("election_day_claimed") is False
             if not barred:
                 pending_election.append((rs.row, y))
             rs.add({"year": y["year"], "name": "יום בחירה", "date": None, "dow": "",

@@ -187,23 +187,13 @@ def pattern_full_day(ep: EffectivePeriod, full_day_5: Decimal, full_day_6: Decim
     pattern is a 6-day week, 8.4 h when a 5-day week (settings ot_config thresholds).
 
     Fixed weekly pattern: by its number of work days. Cyclic / statistical patterns: by the
-    weeks (Sunday–Saturday) of the dates they were translated into, more than 5 work days =
-    a 6-day week; the type held by most weeks, on a tie the 6-day week (the higher hourly).
+    weeks of the cycle itself (the translator's cycle_facts), so the day never changes between
+    the wage periods of one pattern (user decision 26.12.2026).
     """
-    has_weekly_definition = bool(ep.pattern_default_shifts) or any(
-        d.shifts for d in (ep.pattern_per_day or {}).values()
-    )
-    if has_weekly_definition or not ep.pattern_daily_overrides:
-        return full_day_6 if len(ep.pattern_work_days or []) > 5 else full_day_5
-    per_week: dict[date, int] = {}
-    for d, day_data in ep.pattern_daily_overrides.items():
-        if not day_data.shifts:
-            continue
-        sunday = d - timedelta(days=(d.weekday() + 1) % 7)
-        per_week[sunday] = per_week.get(sunday, 0) + 1
-    six = sum(1 for n in per_week.values() if n > 5)
-    five = len(per_week) - six
-    return full_day_6 if six >= five and six > 0 else full_day_5
+    six = ep.pattern_cycle_six_day_week
+    if six is None:
+        six = len(ep.pattern_work_days or []) > 5
+    return full_day_6 if six else full_day_5
 
 
 def compute_full_day_hours(ep: EffectivePeriod, full_day: Decimal) -> tuple[Decimal, Decimal] | None:

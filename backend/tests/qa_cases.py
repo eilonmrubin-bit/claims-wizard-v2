@@ -259,6 +259,19 @@ def _long_day_case(start: str, end: str, **kw) -> dict:
     return c
 
 
+def _cyclic(c: dict, weeks, begin: str = "07:00:00", finish: str = "16:00:00") -> dict:
+    """The case with a cyclic pattern: `weeks` = the work days of each week of the cycle."""
+    (ep,) = c["employment_periods"]
+    span = {"id": "wp0", "start": ep["start"], "end": ep["end"]}
+    day = {"shifts": [{"start_time": begin, "end_time": finish}], "breaks": []}
+    cycle = [{**span, "work_days": list(d), "default_shifts": [], "default_breaks": [],
+              "per_day": {str(x): day for x in d}} for d in weeks]
+    c["work_patterns"] = [{**span, "pattern_type": "cyclic", "work_days": list(weeks[0]),
+                           "default_shifts": [], "default_breaks": []}]
+    c["pattern_sources"] = [{**span, "type": "cyclic", "level_b_data": {"cycle_length": len(cycle), "cycle": cycle}}]
+    return c
+
+
 def _friday_case(industry: str, wage_type: str, wage: int, *, days=(0, 1, 2, 3, 4), friday=(0, 1, 2, 3, 4, 5),
                  is_global: bool | None = None, label: str = "", **kw) -> dict:
     """Three weeks of nine-hour days on `days` and a fourth on `friday`, in turn; the holidays worked."""
@@ -1156,4 +1169,36 @@ REGRESSION_CASES: list[dict] = [
       for reason in ("fired", "resigned")),
     *(_long_day_case("2019-08-31", "2025-06-30", industry=ind, wage=45, wage_type="hourly", birth_year=1980, filing_date="2026-01-01",
                      name=f"the employment begins on a Saturday, the 31st, {ind}") for ind in ("general", "construction", "wood_large", "gardening")),
+    # 26.12.2026, the user's answers to the open questions of the Shabbat check. Five and six days in turn: a day
+    # of 8 hours in every wage period (it was 8 or 8.4 by the number of weeks in each)
+    *({**_cyclic(_period_case("2021-03-10", "2024-06-20", wage=400, wage_type=kind, industry=ind, birth_year=1985,
+                              filing_date="2025-01-01", name=f"5 and 6 days in turn, {len(weeks)} weeks, {ind}, {kind}"), weeks),
+       "salary_tiers": [{"id": f"st{i}", "start": a, "end": b, "amount": str(w), "type": kind, "net_or_gross": "gross"}
+                        for i, (a, b, w) in enumerate((("2021-03-10", "2021-03-27", 400), ("2021-03-28", "2022-04-14", 420),
+                                                       ("2022-04-15", "2024-06-20", 440)))]}
+      for weeks, ind, kind in (((range(5), range(6)), "general", "daily"), ((range(6), range(5)), "construction", "per_shift"),
+                               ((range(5), range(6), range(5)), "cleaning", "daily"))),
+    # A week of work and a week off, a short employment: the job scope by the whole cycle
+    *(_cyclic(_period_case("2024-01-04", "2024-04-23", wage=wage, wage_type=kind, birth_year=1985, filing_date="2025-01-01",
+                           name=f"a week on and a week off, {kind}, {len(weeks)} weeks"), weeks)
+      for wage, kind, weeks in ((400, "daily", (range(5), ())), (5000, "monthly", (range(5), ())), (400, "daily", (range(5), range(5), ())))),
+    # Small carpentry, Independence Day on 1 May 2025: one holiday; the neighbour years and a marked holiday
+    *({**_period_case("2023-01-01", "2025-08-31", wage=400, wage_type="daily", industry="wood", birth_year=1985, filing_date="2026-01-01",
+                      name=f"1 May and Independence Day, {label}"), **marks}
+      for label, marks in (("not worked", {}), ("all worked", {"worked_on_holidays": True}),
+                           ("Independence Day worked", {"worked_holidays": ["yom_haatzmaut"]}))),
+    # No day of choice on a monthly wage: metal up to 20 workers and wood above 20; a wage that changed from
+    # monthly to daily and back, limitation inside the year; the neighbours, where nothing changed
+    *(_period_case("2022-01-01", "2024-08-31", wage=9000, industry=ind, birth_year=1985, name=f"day of choice, monthly wage, {ind}{label}", **kw)
+      for ind, label, kw in (("metal", "", {}), ("wood_large", "", {}), ("garages", "", {}), ("construction", "", {}),
+                             ("metal", ", large", {"right_specific_inputs": {"industry": {"employer_size": "large"}}}),
+                             ("metal", ", holidays claimed", {"right_toggles": {"holidays": {"include_monthly": True}}}))),
+    *({**_period_case("2016-01-01", "2024-08-31", industry=ind, birth_year=1985, filing_date="2026-12-01",
+                      name=f"day of choice, {' then '.join(kinds)}, {ind}"),
+       "salary_tiers": [{"id": f"st{i}", "start": a, "end": b, "amount": "9000" if k == "monthly" else "450", "type": k,
+                         "net_or_gross": "gross"}
+                        for i, (k, (a, b)) in enumerate(zip(kinds, (("2016-01-01", "2019-05-31"), ("2019-06-01", "2022-06-30"),
+                                                                    ("2022-07-01", "2024-08-31"))))]}
+      for ind in ("metal", "wood_large")
+      for kinds in (("daily", "monthly", "daily"), ("monthly", "daily", "monthly"))),
 ]

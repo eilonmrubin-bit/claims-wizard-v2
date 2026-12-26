@@ -163,6 +163,8 @@ export interface HolidayYearResult {
   holidays: HolidayEntry[];
   election_day_entitled: boolean;
   election_day_value?: number;
+  /** false: no day of choice inside the claim period (a monthly wage there) */
+  election_day_claimed?: boolean | null;
   total_entitled_days: number;
   total_claim: number;
   /** Claimed part after limitation (holidays inside the window + election day share) */

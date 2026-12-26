@@ -21,12 +21,14 @@ from ..ssot import (
     LimitationWindow as SSOTLimitationWindow,
     MonthFraction,
     RightLimitationResult,
+    SalaryType,
     SeveranceLimitationType,
     SeverancePath,
     TimelineSummary,
     TimelineWorkPeriod,
     WageDelay,
 )
+from .holidays import get_industry_rules
 from .limitation import (
     DEFAULT_WAR_FREEZE,
     GENERAL_LIMITATION,
@@ -79,6 +81,16 @@ def _wage_delay_months(rr, te, inp) -> dict[str, list[tuple[int, int]]]:
     last = te.last_day
     out["unpaid_wages"] = [(last.year, last.month)] if last else []
     return out
+
+
+def _extra_day_time(inp, eps, pmrs):
+    """The time and the wages that count for the day of choice: all of them, or without the periods on
+    a monthly wage where the order gives it to a worker paid by the day (holidays/SKILL.md)."""
+    if not get_industry_rules(inp.industry).extra_day_daily_only:
+        return inp.employment_periods, pmrs
+    daily = [ep for ep in eps if ep.salary_type != SalaryType.MONTHLY]
+    ids = {ep.id for ep in daily}
+    return daily, [p for p in pmrs if p.effective_period_id in ids]
 
 
 def apply_limitation(inp, te, eps, pmrs, rights_results, filing_date: date,
@@ -196,7 +208,8 @@ def apply_limitation(inp, te, eps, pmrs, rights_results, filing_date: date,
             scope, rr.overtime.total_claim, rr.overtime.monthly_breakdown, excluded_by_month=True)
 
     if rr.holidays:
-        per_right_results["holidays"] = limit_holidays(rr.holidays, scope, inp.employment_periods, pmrs)
+        per_right_results["holidays"] = limit_holidays(
+            rr.holidays, scope, *_extra_day_time(inp, eps, pmrs))
 
     # Severance - limitation type depends on the path
     severance = rr.severance

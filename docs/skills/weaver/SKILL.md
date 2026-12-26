@@ -328,6 +328,8 @@ function buildEffectivePeriods(merged_atoms, work_patterns, salary_tiers):
       pattern_default_breaks: wp.default_breaks,       // מצב א (ברירת מחדל)
       pattern_per_day: wp.per_day,                     // מצב ב (לפי יום בשבוע) — null אם לא רלוונטי
       pattern_daily_overrides: wp.daily_overrides,     // מצב ג (לפי תאריך) — null אם לא רלוונטי
+      pattern_cycle_six_day_week: wp.cycle_six_day_week,   // מחזורי / סטטיסטי בלבד
+      pattern_cycle_weekly_hours: wp.cycle_weekly_hours,   // מחזורי / סטטיסטי בלבד
       salary_amount: st.amount,
       salary_type: st.type,
       salary_net_or_gross: st.net_or_gross

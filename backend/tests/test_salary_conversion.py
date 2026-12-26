@@ -18,6 +18,7 @@ from app.modules.salary_conversion import (
     _compute_pattern_avg_hours,
 )
 from app.ssot import (
+    WorkPattern,
     PeriodMonthRecord,
     EffectivePeriod,
     TimeRange,
@@ -716,7 +717,11 @@ class TestFullDayCyclic:
     def _ep(days_per_week: list[int]) -> EffectivePeriod:
         from datetime import timedelta
         from app.ssot import DayShifts
+        from app.modules.pattern_translator import cycle_facts
         overrides = {}
+        shift = TimeRange(start_time=time(7, 0), end_time=time(19, 0))
+        six, weekly = cycle_facts([WorkPattern(id="w", start=date(2024, 6, 1), end=date(2024, 6, 30), work_days=list(range(n)),
+                                               default_shifts=[shift]) for n in days_per_week])
         sunday = date(2024, 6, 2)
         for w, n in enumerate(days_per_week):
             for d in range(n):
@@ -724,7 +729,8 @@ class TestFullDayCyclic:
                     shifts=[TimeRange(start_time=time(7, 0), end_time=time(19, 0))])
         return EffectivePeriod(id="ep1", start=date(2024, 6, 1), end=date(2024, 6, 30),
                                pattern_work_days=[], pattern_default_shifts=[], pattern_default_breaks=[],
-                               pattern_daily_overrides=overrides)
+                               pattern_daily_overrides=overrides,
+                               pattern_cycle_six_day_week=six, pattern_cycle_weekly_hours=weekly)
 
     def _run(self, ep, **kw):
         pmr = PeriodMonthRecord(effective_period_id="ep1", month=(2024, 6))

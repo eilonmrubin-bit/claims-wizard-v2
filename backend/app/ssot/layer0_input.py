@@ -246,6 +246,11 @@ class WorkPattern:
     daily_overrides: dict[date, DayShifts] | None = None  # Key: specific date
     pattern_type: PatternType | None = None  # weekly_simple, cyclic, statistical
     level_b: PatternLevelB | None = None  # Cyclic pattern configuration
+    # Written by the pattern translator for cyclic / statistical patterns, from the cycle itself and
+    # not from its dates (user decisions 26.12.2026): most of its weeks have more than 5 work days (a
+    # tie = yes), and its average net weekly hours. None = a weekly pattern
+    cycle_six_day_week: bool | None = None
+    cycle_weekly_hours: Decimal | None = None
 
 
 @dataclass

@@ -161,7 +161,9 @@ User's words (20.12.2026): "את השכר היומי יש לחלק לפי 8 ... 
 ```
 full_day = 8.0 if the pattern is a 6-day week else 8.4        // settings ot_config threshold_6day / threshold_5day; a minor: 8 at most
   weekly pattern: len(pattern_work_days) > 5
-  cyclic / statistical: the type most of its translated weeks (Sun–Sat) have, > 5 work days = 6-day; tie → 6-day
+  cyclic / statistical: the type most of the worked weeks OF THE CYCLE ITSELF have (cycle_six_day_week), > 5 work days =
+    6-day; tie → 6-day. Never by the dates: a week of 5 and a week of 6 in turn is a day of 8 h in the whole period (user
+    decision 26.12.2026; counting the weeks of each wage period moved the day between 8 and 8.4 inside one client)
 day_hours   = min(full_day, longest pattern day)              // the longest day only when no day reaches the full day (part time)
 shift_hours = day_hours ÷ the shifts most pattern days have   // on a tie the smallest number
 ```
