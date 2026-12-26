@@ -106,6 +106,8 @@ Sources: official Yalkut HaPirsumim scans (project files new-industries/sources)
 | halls | 9 | 3 months, no retroactivity | excluded (daily/hourly worker not paid for a holiday on Shabbat, §33) | halls order 2008 §30–§33 (= general) |
 
 - The day of choice has no date: it is computed exactly like construction's election day (same fields `election_day_*`, value = the highest daily salary of the year, limitation: whole in a year worked in part inside the window, limitation/SKILL.md). `HolidaysResult.extra_day_kind` = "election" (construction) | "choice".
+- **Metal (≤20) and wood_large: no day of choice on a monthly wage** (user decision 26.12.2026; metal: "כל עובד יומי", wood: "לעובד המקבל שכרו בשכר יומי"; `HolidayIndustryRules.extra_day_daily_only`). A year gets the day when he worked in it, after the gate, in a period that is not on a monthly wage, and its value is the highest daily salary of those periods. Limitation: he worked in such a period inside the claim period (`election_day_claimed`). `include_monthly` and `absence_deduction` don't give it. The other industries are unchanged: a monthly worker gets it.
+- **1 May on Independence Day** (wood ≤20; 2025, 2036): one holiday is paid (user decision 26.12.2026: one work day was lost; the order is silent). 1 May is excluded with "חל באותו יום עם יום העצמאות, ומשולם יום חג אחד", and whether the day was worked follows the mark of Independence Day.
 - "work_days" gate: actual work days = daily records with shift templates (or a holiday removed from the pattern), counted inside each continuous employment (a break over 6 months starts a new count). Not reached → no holiday at all.
 - **Agriculture / gardening temporary worker (§28(c)):** every month that starts before the 6-month gate gets **2% of the regular monthly wage** (full-time `salary_monthly` weighted like pension × job scope) instead of holidays: `HolidayYearResult.temp_pay_months` / `temp_pay_total`, added to the year's `total_claim`. Limitation: monthly, boundary month split (like pension). The claim adds a line "תקופת עובד זמני (ששת החודשים הראשונים): 2% משכרו הרגיל".
 - A monthly-salaried worker stays excluded by default in every industry (§Monthly-Salaried Worker).
@@ -216,7 +218,7 @@ A break of more than 6 months between employment periods resets seniority at thi
 
 **Only in an industry whose order grants it** (§Industry Rules). In every other industry `election_day_entitled = false` in every year.
 
-The same seniority prerequisite applies to election day. Once the seniority gate is passed, the worker is entitled to 1 election day in **every calendar year** in which they were employed at least 1 day (i.e., at least one `daily_record` exists in that year). No further per-year threshold applies.
+The same seniority prerequisite applies to election day. Once the seniority gate is passed, the worker is entitled to 1 election day in **every calendar year** in which they were employed at least 1 day (i.e., at least one `daily_record` exists in that year). The day counts from the eligibility date on: a year whose only employed days came before it (the gate was reached during a break, or as the employment ended) gives none. No further per-year threshold applies.
 
 **CRITICAL:** The old 1/10-of-year threshold does NOT exist. It has been fully replaced by this one-time seniority gate.
 
@@ -347,7 +349,7 @@ function eve_of_rest(rest_day):
 ## Monthly-Salaried Worker (החלטת המשתמש, 08.12.2026)
 
 A holiday that falls in a period whose salary tier is **monthly** is excluded by default with reason "עובד בשכר חודשי: דמי החג כלולים בשכר החודשי" (the monthly salary is not reduced in a month with holidays).
-Input toggle: `right_toggles.holidays.include_monthly` (default `false`). When `true`, monthly periods are treated like the others. Election day is not affected.
+Input toggle: `right_toggles.holidays.include_monthly` (default `false`). When `true`, monthly periods are treated like the others. Election day is not affected (except metal ≤20 and wood_large, which give a monthly worker none: §Industry Rules).
 
 **What is claimed for a monthly worker (user, 24.12.2026):** the holiday pay is already inside the monthly wage, so only a holiday that was deducted from it can be claimed, and the cause is the **return of the deduction**, not holiday pay on top: framework order 2000 §7(ב), Wage Protection Law §25; ד"מ (ת"א) 5480-04-22 גליק. The claim writes "השבת הניכוי בגין ימי החג" when the claim is by `absence_deduction` in every monthly tier. `include_monthly` without `absence_deduction` keeps the calculation, and the form shows a warning that without a deduction nothing is due.
 
@@ -462,6 +464,7 @@ HolidayData {
 
     election_day_entitled: boolean
     election_day_value: decimal?          // highest salary_daily in that year (if entitled)
+    election_day_claimed: boolean?        // written by the limitation phase: worked inside the claim period on a wage that gives it
 
     total_entitled_days: integer        // count of entitled holidays + election day
     total_claim: decimal                // sum of claim_amounts

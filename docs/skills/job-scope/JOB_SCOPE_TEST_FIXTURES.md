@@ -46,3 +46,8 @@
 
 **Input:** pattern Sun–Thu, 4.2 net hours a day (21 weekly), used only 02.06.2024 (Sunday) – 06.06.2024 (Thursday).
 **Expected:** weekly hours = 21, pattern scope = 0.5 (not 21 ÷ (5 ÷ 7) = 29.4 → 0.7); June: 5 × 0.5 / 30.
+
+## Test 10: A Week of Work and a Week Off (user decision 26.12.2026)
+
+**Input:** cyclic pattern: a week of Sun–Thu × 9 h (45 h), then a week off; employed 04.01.2024 – 23.04.2024.
+**Expected:** weekly hours = 22.5, pattern scope = 22.5 / 42 = 53.57% (not 50%, the seven worked weeks of fifteen).

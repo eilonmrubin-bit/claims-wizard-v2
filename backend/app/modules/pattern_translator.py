@@ -23,6 +23,7 @@ from ..ssot import (
     PatternLevelB as SSOTPatternLevelB,
 )
 from ..errors import ValidationError
+from .pattern_cycle import cycle_facts
 
 
 # =============================================================================
@@ -587,11 +588,14 @@ def translate_level_b(pattern: PatternLevelB, rest_day: RestDay) -> WorkPattern:
 
         current += timedelta(days=1)
 
+    six_day_week, weekly_hours = cycle_facts(pattern.cycle)
     return WorkPattern(
         id=pattern.id,
         start=pattern.start,
         end=pattern.end,
         duration=Duration(),
+        cycle_six_day_week=six_day_week,
+        cycle_weekly_hours=weekly_hours,
         work_days=sorted(all_work_days),
         default_shifts=default_shifts,
         default_breaks=default_breaks,

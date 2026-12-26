@@ -136,6 +136,8 @@ SSOT.input {
       shifts: List<{start_time, end_time}>
       breaks: List<{start_time, end_time}>?
     }>?
+    cycle_six_day_week: boolean?         // כותב מתרגם הדפוסים, לדפוס מחזורי / סטטיסטי בלבד: ברוב שבועות המחזור יותר מ-5 ימי עבודה (שוויון = כן)
+    cycle_weekly_hours: decimal?         // כותב מתרגם הדפוסים: ממוצע השעות נטו לשבוע במחזור שלם, כולל שבועות חופש
   }>
 
   // ═══ ציר 3: מדרגות שכר ═══
@@ -346,6 +348,8 @@ SSOT.effective_periods: List<{
   pattern_default_breaks: List<{start_time, end_time}>   // ברירת מחדל
   pattern_per_day: Map<integer, {shifts, breaks?}>?      // לפי יום (null אם לא רלוונטי)
   pattern_daily_overrides: Map<date, {shifts, breaks?}>? // לפי תאריך (null אם לא רלוונטי)
+  pattern_cycle_six_day_week: boolean?   // מהדפוס (מחזורי / סטטיסטי בלבד)
+  pattern_cycle_weekly_hours: decimal?   // מהדפוס (מחזורי / סטטיסטי בלבד)
   salary_amount: decimal
   salary_type: "hourly" | "daily" | "monthly" | "per_shift"
   salary_net_or_gross: "net" | "gross"
@@ -703,6 +707,7 @@ SSOT.rights_results: {
         claim_amount: decimal?
       }>
       election_day_entitled: boolean
+      election_day_claimed: boolean?     // נכתב בשלב ההתיישנות: עבד בתקופת התביעה בשכר שמזכה ביום בחירה
       total_entitled_days: integer
       total_claim: decimal
       claimable_claim: decimal?          // תצוגה בלבד, נכתב בשלב ההתיישנות: חגים שתאריכם בחלון

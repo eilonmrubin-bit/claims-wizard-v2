@@ -24,14 +24,16 @@ description: |
 ```
 FULL_WEEK = settings.full_time_weekly_hours            // 42
 
-// per work pattern (constant across its whole span; cyclic/statistical are averaged)
+// per work pattern (constant across its whole span)
 // averaged over the pattern's WHOLE calendar weeks (Sunday–Saturday) only, so a span that
 // does not divide into weeks does not distort it (Test 2: Sun–Thu × 4.2 h = 21 h → exactly 0.5)
 weekly_hours(pattern) = Σ net pattern hours in its whole weeks ÷ number of whole weeks
+// cyclic / statistical pattern: the average of the WHOLE CYCLE, weeks off included (cycle_weekly_hours), whatever
+// part of it was worked (user decision 26.12.2026: "לפי מחזורים שלמים"): 45 h and a week off = always 22.5 h →
+// 53.6%. By the calendar weeks, an odd number of weeks in a short employment gave 50%
 // no whole calendar week in the pattern's span (user decision 22.12.2026):
 //   weekly pattern → the net hours of the week it defines (its work days × their shifts), as entered:
 //     Sun–Thu × 4.2 h used for only 5 days = 21 h → 0.5 (dividing by 5 ÷ 7 of a week gave 29.4 h → 0.7)
-//   cyclic / statistical pattern (defines no single week) → Σ net pattern hours ÷ (its calendar days ÷ 7)
 pattern_scope(pattern) = min(1, weekly_hours / FULL_WEEK)
 
 // per calendar month
@@ -64,6 +66,7 @@ job_scope: decimal                // min(raw_scope, 1.0)
 2. **Month entirely in a gap** — scope = 0.
 3. **Partial month** — scope × employed days ÷ days in month.
 4. **Weekly pattern used for less than a whole calendar week** (short employment, or a pattern changed for the last days) — the hours of the week it defines, never its few days stretched to a week.
+5. **A week of work and a week off** — the average of the cycle, also when the employment ends in the middle of a cycle.
 
 ---
 

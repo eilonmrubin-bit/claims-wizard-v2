@@ -73,6 +73,8 @@ class HolidayIndustryRules:
     pay_on_rest_day: the order pays a holiday that falls on the rest day (and on the eve
         of rest in a 5-day week) too.
     may_day: 1 May is a paid holiday (wood, up to 20 workers).
+    extra_day_daily_only: the order gives the day of choice to a worker paid by the day; none for
+        the time on a monthly wage (user decision 26.12.2026: metal up to 20, wood above 20).
     temp_pay_rate: share of the monthly wage paid instead of holidays before the gate
         (agriculture/gardening temporary worker: 2%).
     seniority_basis: what the "months" gate counts: "employer" (seniority at this employer,
@@ -84,6 +86,7 @@ class HolidayIndustryRules:
     gate_count: int = 3
     pay_on_rest_day: bool = False
     may_day: bool = False
+    extra_day_daily_only: bool = False
     temp_pay_rate: Decimal | None = None
     seniority_basis: str = "employer"
 
@@ -94,11 +97,12 @@ HOLIDAY_INDUSTRY_RULES: dict[str, HolidayIndustryRules] = {
     # Construction 2015 §41(b): 3 months of seniority "in the industry in Israel"
     "construction": HolidayIndustryRules(extra_day=True, seniority_basis="industry"),
     # Metal 2004 (Y.P. 5332, ch. 6 C): 9 + a day of choice, after 3 months, not on the rest day
-    "metal": HolidayIndustryRules(extra_day=True),
+    "metal": HolidayIndustryRules(extra_day=True, extra_day_daily_only=True),
     # Garages 1995 (Y.P. 4364, ch. 10): 9 + the worker's choice, after 3 months, also on Shabbat
     "garages": HolidayIndustryRules(extra_day=True, pay_on_rest_day=True),
     # Wood 1985, >20 workers (CA 7153/85): 10 days from the first day, also on Shabbat
-    "wood_large": HolidayIndustryRules(extra_day=True, gate="none", gate_count=0, pay_on_rest_day=True),
+    "wood_large": HolidayIndustryRules(extra_day=True, gate="none", gate_count=0, pay_on_rest_day=True,
+                                       extra_day_daily_only=True),
     # Metal >20 workers: industry order 1973 §16 (unchanged by the 1979 order): 9 + a day of
     # the workers' choice, after 3 months at the plant, also on Shabbat (user 20.12.2026)
     "metal_large": HolidayIndustryRules(extra_day=True, pay_on_rest_day=True),
@@ -122,6 +126,7 @@ def get_industry_rules(industry: str) -> HolidayIndustryRules:
 
 
 MAY_DAY_NAME = "1 במאי"
+MAY_DAY_COUNTED = "חל באותו יום עם יום העצמאות, ומשולם יום חג אחד"
 
 
 @dataclass
@@ -264,6 +269,9 @@ def calculate_year_entitlement(
         holidays.append(HolidayDate("may_day", MAY_DAY_NAME, "", date(year, 5, 1)))
         holidays.sort(key=lambda h: h.gregorian_date)
 
+    # Independence Day on 1 May (2025, 2036): one lost day, one holiday paid (user decision 26.12.2026)
+    may_day_counted = any(h.holiday_id != "may_day" and h.gregorian_date == date(year, 5, 1) for h in holidays)
+
     rest_dow = _rest_day_to_dow(rest_day)
     eve_of_rest_dow = _get_eve_of_rest(rest_day)
 
@@ -298,6 +306,9 @@ def calculate_year_entitlement(
         elif before_seniority:
             excluded = True
             exclude_reason = gate_reason
+        elif h.holiday_id == "may_day" and may_day_counted:
+            excluded = True
+            exclude_reason = MAY_DAY_COUNTED
         elif is_rest and not pay_on_rest_day and not (is_seven_day_week and is_seven_day_week(h.gregorian_date)):
             # a seven-day worker works on his rest day too, whichever day it is, so a holiday on it
             # is a work day he lost (user, 24.12.2026)

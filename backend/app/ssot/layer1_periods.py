@@ -26,6 +26,8 @@ class EffectivePeriod:
     pattern_default_breaks: list[TimeRange] = field(default_factory=list)
     pattern_per_day: dict[int, DayShifts] | None = None
     pattern_daily_overrides: dict[date, DayShifts] | None = None
+    pattern_cycle_six_day_week: bool | None = None  # cyclic / statistical only (WorkPattern)
+    pattern_cycle_weekly_hours: Decimal | None = None
     salary_amount: Decimal = Decimal("0")
     salary_type: SalaryType = SalaryType.HOURLY
     salary_net_or_gross: NetOrGross = NetOrGross.GROSS

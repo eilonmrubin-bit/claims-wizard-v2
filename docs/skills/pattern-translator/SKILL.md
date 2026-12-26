@@ -438,6 +438,8 @@ function levelCToLevelB(statistical_input, rest_day, shabbat_times):
 
 מתרגם הדפוסים כותב ל-`SSOT.input.work_patterns`. הפלט תמיד בפורמט של רמה א — כלומר `id` + `work_days` + `default_shifts` + `default_breaks` + `per_day` + `daily_overrides`. זהה לחלוטין למבנה `work_patterns` הקיים ב-SSOT.
 
+בדפוס מחזורי וסטטיסטי נכתבים גם שני נתונים של **המחזור עצמו**, בלי קשר לתאריכים שבהם הוא נפרס (החלטות המשתמש, 26.12.2026): `cycle_six_day_week` (ברוב שבועות העבודה במחזור יותר מ-5 ימי עבודה, שוויון = כן; salary-conversion) ו-`cycle_weekly_hours` (ממוצע השעות נטו לשבוע, כולל שבועות חופש; job-scope).
+
 ברמה ב וג, הפורמט הפנימי (מחזורי/סטטיסטי) נשמר **גם** ב-`SSOT.input.pattern_source` לצורך:
 - עריכה חוזרת (המשתמש פותח את הדפוס ורואה את מה שהזין)
 - תצוגה ("דפוס סטטיסטי: 18 ימים רגילים + 2.3 ימי שישי")

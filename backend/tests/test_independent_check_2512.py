@@ -85,8 +85,8 @@ def test_the_family_allowance_too():
 
 
 def test_monthly_worker_claims_the_election_day_only():
-    """Metal, monthly wage: the holidays are inside the wage. The claim counted those that fell on the
-    rest day ("18 ימי חג") and then listed seven election days."""
+    """Construction, monthly wage: the holidays are inside the wage (in metal such a worker has no
+    election day since 26.12.2026). The claim counted those that fell on the rest day ("18 ימי חג") and then listed seven election days."""
     s = _calc({
         "personal_details": {"first_name": "אחמד", "last_name": "דוגמא", "birth_year": 1985},
         "defendant_details": {"name": "חברת דוגמא בע\"מ", "id_number": "510000000"},
@@ -96,7 +96,7 @@ def test_monthly_worker_claims_the_election_day_only():
                            "default_breaks": []}],
         "salary_tiers": [{"id": "t", "start": "2022-01-01", "end": "2024-12-31", "amount": "9000", "type": "monthly",
                           "net_or_gross": "gross"}],
-        "rest_day": "saturday", "district": "tel_aviv", "industry": "metal", "filing_date": "2025-06-01",
+        "rest_day": "saturday", "district": "tel_aviv", "industry": "construction", "filing_date": "2025-06-01",
         "claim_document": {"plaintiff_gender": "male"}})
     hd = s["rights_results"]["holidays"]
     dated = [h for y in hd["per_year"] for h in y["holidays"] if h["employed_on_date"]]

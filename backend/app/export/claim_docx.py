@@ -2459,7 +2459,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
             fill(p, "שנות עבודה", num(c.years))
             fill(p, "ימי חג בתקופה", num(considered + elections))
             fill(p, "ימי חג שנפלו", str(fell_count))
-        # a monthly wage holds the holidays, and only the election day is claimed (metal, construction)
+        # a monthly wage holds the holidays, and only the election day is claimed (construction)
         only_election = elections > 0 and considered == 0 and any(
             x.get("in_monthly_wage") for y in per_year for x in y["holidays"])
         if only_election:

@@ -65,10 +65,9 @@ def compute_pattern_scopes(
 ) -> dict[str, tuple[Decimal, Decimal]]:
     """Per work pattern: (average weekly pattern hours, scope = min(1, weekly ÷ full week)).
 
-    Weekly hours = average pattern hours of the pattern's whole calendar weeks (Sunday–Saturday),
-    so cyclic and statistical patterns are averaged over their whole span. A pattern with
-    no whole week in it: the week it defines; a cyclic / statistical one, which defines none, its
-    hours ÷ (its calendar days ÷ 7).
+    Weekly hours: a cyclic / statistical pattern = the average of its whole cycle, however many weeks
+    of it were worked (user decision 26.12.2026). A weekly pattern = the average of its whole calendar
+    weeks (Sunday–Saturday); with no whole week in it, the week it defines.
     """
     pattern_of_ep = {ep.id: ep.work_pattern_id for ep in effective_periods}
     hours: dict[str, Decimal] = {}
@@ -96,9 +95,12 @@ def compute_pattern_scopes(
             full_weeks[pid] = full_weeks.get(pid, 0) + 1
 
     own_week = {ep.work_pattern_id: _own_week_hours(ep) for ep in effective_periods}
+    cycle_week = {ep.work_pattern_id: ep.pattern_cycle_weekly_hours for ep in effective_periods}
     result = {}
     for pid, n in days.items():
-        if full_weeks.get(pid):
+        if cycle_week.get(pid) is not None:
+            weekly = cycle_week[pid]
+        elif full_weeks.get(pid):
             weekly = full_hours[pid] / Decimal(full_weeks[pid])
         elif own_week.get(pid) is not None:
             weekly = own_week[pid]

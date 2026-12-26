@@ -148,7 +148,7 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
     const rows: HolidayEntry[] = [
       ...year.holidays,
       // Add election day as the last row (only if entitled)
-      ...(year.election_day_entitled ? [{
+      ...(year.election_day_entitled && year.election_day_claimed !== false ? [{
         name: 'יום בחירה',
         hebrew_date: '—',
         gregorian_date: '',
@@ -269,7 +269,7 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
           label: `שנת ${y.year}`,
           claimed: y.claimable_claim as number,
           full: y.total_claim,
-          claimedWhat: `נתבעים רק החגים שחלו מתאריך זה ואילך${y.election_day_entitled ? ', ויום הבחירה במלואו' : ''}`,
+          claimedWhat: `נתבעים רק החגים שחלו מתאריך זה ואילך${y.election_day_entitled && y.election_day_claimed !== false ? ', ויום הבחירה במלואו' : ''}`,
         }))}
       />
     </Card>

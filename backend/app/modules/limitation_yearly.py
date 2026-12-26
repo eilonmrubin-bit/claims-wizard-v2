@@ -65,6 +65,7 @@ def limit_holidays(holidays, scope: Scope, employment_periods, pmrs) -> RightLim
                     ]
                     if in_window:
                         day_value = max(in_window)
+                year_result.election_day_claimed = employed_in_window > 0
                 if employed_in_window > 0:
                     claimable_amount += day_value
         # Temporary worker's monthly pay instead of holidays (agriculture /

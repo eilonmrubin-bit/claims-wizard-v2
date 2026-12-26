@@ -182,7 +182,7 @@ def holidays_lines(hd: HolidaysResult, share: MonthShare, inp: SSOTInput) -> Rig
     for y in hd.per_year:
         yy = int(y.year)
         hs = [x for x in y.holidays if x.gregorian_date and share.dated(x.gregorian_date)]
-        ef = ONE if y.election_day_entitled and share.period(date(yy, 1, 1), date(yy, 12, 31)) > 0 else ZERO
+        ef = ONE if y.election_day_entitled and y.election_day_claimed is not False and share.period(date(yy, 1, 1), date(yy, 12, 31)) > 0 else ZERO
         if not hs and ef <= 0:
             continue
         amt = y.claimable_claim if y.claimable_claim is not None else (

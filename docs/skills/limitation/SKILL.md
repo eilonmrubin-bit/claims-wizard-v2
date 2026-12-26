@@ -225,7 +225,7 @@ Each result item has an associated period (typically a month or a year).
 | Recreation | the order's payment season (recreation/SKILL.md §Payment Date; ע"ע 36041-10-21 מסודה, paras 14–18) | the work year is claimed whole or not at all |
 | Recreation of an hourly cleaning worker | with every wage (cleaning order §11(ה); מסודה, para 17) | the year's months from the boundary month on |
 | Holidays | the holiday's date (no national ruling) | unchanged |
-| Choice day ("יום בחירה") | it could be taken until the end of the year | whole when the worker worked in that year inside the window |
+| Choice day ("יום בחירה") | it could be taken until the end of the year | whole when the worker worked in that year inside the window (metal ≤20 and wood_large: on a wage that is not monthly, holidays/SKILL.md) |
 | Vacation | its own window | unchanged: a year split by the window is divided by employed days |
 
 - In the code: `LimitationWindow.claim_start` = the first day of the month that holds `effective_window_start` (general window; vacation: the window's own start). Every monthly right, `month_fractions`, the claim's "months not time-barred" and the screens go by it. `effective_window_start` stays the legal date shown, and the date holidays go by.
