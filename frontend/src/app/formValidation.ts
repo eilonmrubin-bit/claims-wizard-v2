@@ -48,12 +48,16 @@ export function minorAgeAtStart(formData: SSOTInput): number | undefined {
   return age < ADULT_AGE ? age : undefined;
 }
 
-/** Ask for the full birth date: the worker may have been under 18 at the start, judging by the year alone */
+/** From this age the general pension order insures a worker (a woman from 20) */
+const INSURED_AGE = 21;
+
+/** Ask for the full birth date: the worker may have been under 21 at the start, judging by the year alone
+ *  (under 18: the youth minimum wage and hours; under 21: severance deposits from the order's age, user 25.12.2026) */
 export function asksBirthDate(formData: SSOTInput): boolean {
   if (formData.personal_details?.birth_date) return true;
   const start = earliestEmploymentStart(formData);
   const year = formData.personal_details?.birth_year;
-  return !!start && !!year && !birthYearError(formData) && Number(start.slice(0, 4)) - year <= ADULT_AGE;
+  return !!start && !!year && !birthYearError(formData) && Number(start.slice(0, 4)) - year <= INSURED_AGE;
 }
 
 /** Israeli ID number check digit (warning only) */

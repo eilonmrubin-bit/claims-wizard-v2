@@ -28,9 +28,12 @@ const section14Text = (sv: SeveranceResult): string => {
     return `סעיף 14 נופל: ${paid}, ${required}. חסר ${formatCurrency(Math.abs(c.difference))}`;
   }
   const spans = (sv.deposit_periods ?? []).map(p => `${formatDate(p.start)}–${formatDate(p.end)}`).join(', ');
-  return sv.section_14_partial
+  const early = (sv.on_account ?? 0) >= 0.005
+    ? `. ${formatCurrency(sv.on_account ?? 0)} הופקדו לפני גיל ${sv.on_account_age}, לפני שחלה חובת הפקדה, והם מנוכים מהפיצויים`
+    : '';
+  return (sv.section_14_partial
     ? `סעיף 14 עומד בתקופת ההפקדות (${spans}): ${paid}, ${required} באותה תקופה`
-    : `סעיף 14 עומד: ${paid}, ${required}`;
+    : `סעיף 14 עומד: ${paid}, ${required}`) + early;
 };
 
 export const SeveranceBreakdown: React.FC<{

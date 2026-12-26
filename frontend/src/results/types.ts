@@ -282,6 +282,9 @@ export interface SeveranceResult {
   section_14_covered?: number;
   section_14_partial?: boolean;
   deposit_periods?: { start: string; end: string }[];
+  /** Section 14 holds: deposited before the order's minimum age, credited to the severance of those months */
+  on_account?: number;
+  on_account_age?: number | null;
   claim_before_deductions: number;
   deduction_override: number | null;
   total_claim: number;

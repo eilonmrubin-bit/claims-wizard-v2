@@ -175,8 +175,9 @@ class TestMinimumWage:
         ("net", dict(amount=28, net=True), "533.28"),
         # daily 250 ÷ 8.4 = 29.762 → (34.32 − 29.762) × 168 = 765.76
         ("daily", dict(amount=250, stype="daily"), "765.76"),
-        # monthly 5,000 vs 6,247.67 × 1.0 → hourly gap 6,247.67/182 − 5,000/182 = 6.8553 × 168 = 1,151.70
-        ("monthly", dict(amount=5000, stype="monthly"), "1151.70"),
+        # monthly 5,000 vs 6,247.67 × 1.0 → hourly gap 6,247.67/182 − 5,000/182 = 6.8553; the 20 days and
+        # the holiday inside the wage (Independence Day; user, 25.12.2026): × (168 + 8.4) = 1,209.28
+        ("monthly", dict(amount=5000, stype="monthly"), "1209.28"),
     ])
     def test_salary_completion_may_2025(self, label, kw, expected):
         s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1), **kw)

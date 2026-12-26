@@ -9,8 +9,9 @@ from app.ssot import (
     EffectivePeriod, RequiredContributionsData, Section14Comparison, Section14Status, SeveranceData,
     SeveranceLimitationType, SeveranceMonthlyBreakdown, SeverancePath,
 )
+from app.utils.pension_eligibility import PensionEligibility
 
-ZERO, ONE = Decimal("0"), Decimal("1")
+ZERO, ONE, CENT = Decimal("0"), Decimal("1"), Decimal("0.01")
 Key = tuple[str, tuple[int, int]]  # (effective_period_id, month)
 
 
@@ -19,13 +20,32 @@ class DepositPeriods:
     """The periods in which the employer deposited severance contributions. Empty = not entered."""
     ranges: list[tuple[date, date]] = field(default_factory=list)
     effective_periods: dict[str, EffectivePeriod] = field(default_factory=dict)
+    duty_from: date | None = None  # the order's duty starts on this day (waiting period, minimum age)
 
     def share(self, key: Key) -> Decimal:
         """The part of the month's employed days (in its effective period) that was deposited for."""
         ep_id, (year, month) = key
         ep = self.effective_periods[ep_id]
-        first = max(date(year, month, 1), ep.start)
-        last = min(date(year + month // 12, month % 12 + 1, 1) - timedelta(days=1), ep.end)
+        first, last = self._month(year, month)
+        return self._covered(max(first, ep.start), min(last, ep.end))
+
+    def duty_share(self, key: Key) -> Decimal:
+        """The part of a required contribution that was deposited for. In the month in which the duty starts
+        the contribution is already only for the days from that day on, so only they are counted."""
+        ep_id, (year, month) = key
+        ep = self.effective_periods[ep_id]
+        first, last = self._month(year, month)
+        if self.duty_from is None or not first < self.duty_from <= last:
+            return self.share(key)
+        if ep.end < self.duty_from:  # the wage changed before that day: the month's share is spread on both
+            return self._covered(self.duty_from, last)
+        return self._covered(max(self.duty_from, ep.start), min(last, ep.end))
+
+    @staticmethod
+    def _month(year: int, month: int) -> tuple[date, date]:
+        return date(year, month, 1), date(year + month // 12, month % 12 + 1, 1) - timedelta(days=1)
+
+    def _covered(self, first: date, last: date) -> Decimal:
         days = (last - first).days + 1
         covered = {first + timedelta(days=i) for i in range(max(days, 0))
                    if any(a <= first + timedelta(days=i) <= b for a, b in self.ranges)}
@@ -38,7 +58,7 @@ def _key(detail) -> Key:
 
 def _undeposited(short: RequiredContributionsData, periods: DepositPeriods) -> RequiredContributionsData | None:
     """The contributions of the short employments for the months that were not deposited for."""
-    details = [replace(d, amount=d.amount * (ONE - periods.share(_key(d)))) for d in short.base_monthly_detail]
+    details = [replace(d, amount=d.amount * (ONE - periods.duty_share(_key(d)))) for d in short.base_monthly_detail]
     total = sum((d.amount for d in details), ZERO)
     if total <= 0:
         return None
@@ -47,8 +67,15 @@ def _undeposited(short: RequiredContributionsData, periods: DepositPeriods) -> R
     return replace(short, base_total=total, grand_total=total, base_monthly_detail=details, period_summaries=summaries)
 
 
+def _before(day: date, periods: DepositPeriods) -> DepositPeriods:
+    """The part of the deposit periods before a day (nothing entered = the whole employment)."""
+    ranges = periods.ranges or [(date.min, date.max)]
+    return replace(periods, ranges=[(a, min(b, day - timedelta(days=1))) for a, b in ranges if a < day])
+
+
 def decide_path(result: SeveranceData, actual_deposits: Decimal, by_order: bool,
-                effective_periods: list[EffectivePeriod], deposit_periods: list[tuple[date, date]] | None) -> None:
+                effective_periods: list[EffectivePeriod], deposit_periods: list[tuple[date, date]] | None,
+                eligibility: PensionEligibility | None = None) -> None:
     """Fill the path, the section 14 comparison, the claim and the monthly breakdown."""
     full, required = result.full_severance, result.required_contributions
     short = result.short_period_contributions
@@ -70,13 +97,19 @@ def decide_path(result: SeveranceData, actual_deposits: Decimal, by_order: bool,
         result.limitation_type = SeveranceLimitationType.NONE
         short_details = short.base_monthly_detail if short else []
         short_total = short.grand_total if short else ZERO
-        periods = DepositPeriods(deposit_periods or [], {ep.id: ep for ep in effective_periods})
+        periods = DepositPeriods(deposit_periods or [], {ep.id: ep for ep in effective_periods},
+                                 eligibility.eligible_from if eligibility else None)
         required_total = required.grand_total + short_total
         in_full = actual_deposits >= required_total
         needed = required_total
-        if not in_full and periods.ranges:
-            needed = (sum(((d.amount + x) * periods.share(_key(d)) for d, x in zip(required.base_monthly_detail, extra)), ZERO)
-                      + sum((d.amount * periods.share(_key(d)) for d in short_details), ZERO))
+        if periods.ranges:
+            in_periods = (sum(((d.amount + x) * periods.duty_share(_key(d)) for d, x in zip(required.base_monthly_detail, extra)), ZERO)
+                          + sum((d.amount * periods.duty_share(_key(d)) for d in short_details), ZERO))
+            # every month with a duty is inside the periods (e.g. from the order's age on): they hold as
+            # entered, and the months outside them stay months without a deposit
+            in_full = in_full and in_periods < required_total - CENT
+            if not in_full:
+                needed = in_periods
         holds = in_full or (periods.ranges and needed > 0 and actual_deposits >= needed)
         result.section_14_status = Section14Status.HOLDS if holds else Section14Status.FALLS
         result.section_14_comparison = Section14Comparison(
@@ -95,13 +128,22 @@ def decide_path(result: SeveranceData, actual_deposits: Decimal, by_order: bool,
             for i, (f, r) in enumerate(zip(full.base_monthly_detail, required.base_monthly_detail)):
                 f.deposited_share = ONE if in_full else periods.share(_key(f))
                 if r.salary_used > 0:
-                    f.section_14_covered = r.amount * f.salary_used / r.salary_used * f.deposited_share
+                    f.section_14_covered = r.amount * f.salary_used / r.salary_used * (ONE if in_full else periods.duty_share(_key(f)))
                 claims[i] -= f.section_14_covered
                 extra[i] *= ONE - f.deposited_share
-            # deposits above the order's rate (up to 8.33%) are on account of the top-up of the same months
-            top_ups = [f.amount * f.deposited_share - f.section_14_covered for f in full.base_monthly_detail]
+            # The surplus over the required contributions is counted once. First, what was deposited before the
+            # order's minimum age, when nothing was due: on account of the severance of those months
+            surplus = max(result.section_14_comparison.difference, ZERO)
+            owed = [ZERO] * len(claims)
+            if eligibility is not None and eligibility.age_from:
+                early = _before(eligibility.age_from, DepositPeriods([], periods.effective_periods) if in_full else periods)
+                owed = [f.amount * early.share(_key(f)) for f in full.base_monthly_detail]
+                result.on_account = min(surplus, sum(owed, ZERO))
+                result.on_account_age = eligibility.age if result.on_account else None
+            # The rest, deposits above the order's rate (up to 8.33%): on account of the top-up of the other months
+            top_ups = [f.amount * f.deposited_share - f.section_14_covered - o for f, o in zip(full.base_monthly_detail, owed)]
             top_up = sum(top_ups, ZERO)
-            result.section_14_excess = min(max(result.section_14_comparison.difference, ZERO), max(top_up, ZERO))
+            result.section_14_excess = min(surplus - result.on_account, max(top_up, ZERO))
             if result.section_14_excess > 0:
                 for i, (f, t) in enumerate(zip(full.base_monthly_detail, top_ups)):
                     f.section_14_covered += result.section_14_excess * t / top_up
@@ -116,7 +158,8 @@ def decide_path(result: SeveranceData, actual_deposits: Decimal, by_order: bool,
                 result.short_period_contributions = short = None  # deposited in full: nothing more is owed for them
             result.claim_before_deductions = (full.grand_total - result.section_14_covered
                                               + (short.grand_total if short else ZERO))
-            result.deduction_override = ZERO  # Fund belongs to worker
+            # The fund belongs to the worker, and is not deducted, except what was deposited before the age
+            result.deduction_override = result.on_account
         else:
             # PATH B - Section 14 falls: the deposits are deducted as on account
             result.path = SeverancePath.SECTION_14_FALLS

@@ -28,18 +28,21 @@ def salary_completion_lines(sc: SalaryCompletionResult, share: MonthShare,
     """A line per month: hours × the hourly gap from the minimum wage."""
     t = _type(limitation, "salary_completion")
     lines = []
+    of_holidays = ZERO
     for m in sorted(sc.monthly_breakdown, key=lambda m: tuple(m.month)):
         f = share.claimed(m.month, t)
         if f <= 0 or m.claim_amount * f < CENT_HALF:
             continue
         hours, amount = m.hours * f, m.claim_amount * f
+        of_holidays += m.holiday_hours * f
         # a gap like 3.675: the digits with which "hours × gap" checks out
         places = exact_places(m.hourly_gap, shown(hours, 2), amount, default=2)
         lines.append(CalcLine(key="month", start=month_start(m.month), end=month_end(m.month),
                               factors=[Factor("hours", hours, 2), Factor("value", m.hourly_gap, places)],
                               amount=amount))
     _one_look(lines)
-    return RightPresentation(right_id="salary_completion", groups=[group("months", lines)])
+    return RightPresentation(right_id="salary_completion", groups=[group("months", lines)],
+                             facts={"holiday_hours": of_holidays} if of_holidays else {})
 
 
 def _one_look(lines: list[CalcLine]) -> None:

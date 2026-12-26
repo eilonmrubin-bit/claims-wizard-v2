@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.modules.salary_completion import compute_salary_completion
 from app.ssot import PeriodMonthRecord, SalaryType
-from tests.qa_cases import REGRESSION_CASES, make_case
+from tests.qa_cases import REGRESSION_CASES, _period_case, make_case
 
 client = TestClient(app)
 GLOBAL_CASES = [c for c in REGRESSION_CASES if c["case_metadata"]["case_name"].startswith("global below the minimum")]
@@ -77,7 +77,8 @@ def _every_hour_once(s: dict) -> int:
     months = (s["rights_results"].get("salary_completion") or {}).get("monthly_breakdown") or []
     for m in months:
         key = (m["effective_period_id"], tuple(m["month"]))
-        assert float(m["hours"]) == pytest.approx(worked.get(key, 0) - in_full.get(key, 0), abs=1e-6), key
+        due = worked.get(key, 0) - in_full.get(key, 0) + float(m["holiday_hours"])
+        assert float(m["hours"]) == pytest.approx(due, abs=1e-6), key
         assert float(m["unpaid_hours"]) == pytest.approx(in_full.get(key, 0), abs=1e-6), key
     return len(months)
 
@@ -131,3 +132,45 @@ def test_alternative_premium_only_counts_every_hour():
     plain["salary_tiers"][0]["is_global"] = False
     for right in ("overtime", "salary_completion"):
         assert _total(s, right) == pytest.approx(_total(_ssot(plain), right), abs=0.05)
+
+
+# ---- 25.12.2026: a monthly wage is completed up to the full minimum, holidays included ----
+
+def _april(**kw) -> tuple[dict, dict]:
+    """April 2024 (minimum 5,880.02): the first and the seventh day of Passover on work days."""
+    case = _period_case("2023-01-01", "2024-12-31", birth_year=1985, **kw)
+    ssot = _ssot(case)
+    row = next(m for m in ssot["rights_results"]["salary_completion"]["monthly_breakdown"] if m["month"] == [2024, 4])
+    return row, ssot
+
+
+def test_a_holiday_inside_a_monthly_wage_is_completed_too():
+    row, ssot = _april(wage=5000)
+    days = [h for h in ssot["pattern_holidays"] if h["date"].startswith("2024-04")]
+    assert days and row["holiday_hours"] == pytest.approx(8.4 * len(days))
+    worked = next(p for p in ssot["period_month_records"] if p["month"] == [2024, 4])
+    assert row["hours"] == pytest.approx(worked["total_regular_hours"] + worked["total_ot_hours"] + row["holiday_hours"])
+    assert row["claim_amount"] == pytest.approx(880.02 / 182 * row["hours"], rel=1e-4)
+
+
+@pytest.mark.parametrize("wage, kind", [(25, "hourly"), (200, "daily"), (200, "per_shift")])
+def test_a_wage_that_does_not_cover_the_holiday_is_as_before(wage, kind):
+    assert _april(wage=wage, wage_type=kind)[0]["holiday_hours"] == 0
+
+
+def test_a_holiday_deducted_from_the_monthly_wage_is_not_completed():
+    case = _period_case("2023-01-01", "2024-12-31", birth_year=1985, wage=5000)
+    case["salary_tiers"][0] |= {"absence_deduction": True, "absence_divisor_days": "21.67"}
+    rows = _ssot(case)["rights_results"]["salary_completion"]["monthly_breakdown"]
+    assert rows and all(m["holiday_hours"] == 0 for m in rows)
+
+
+def test_a_long_or_a_short_day_of_a_holiday():
+    """Up to a legal full day; a shorter pattern day by its own hours."""
+    for end, hours in (("19:00:00", 8.4), ("12:00:00", 4)):
+        case = _period_case("2024-04-01", "2024-04-30", birth_year=1985, wage=2000)
+        case["work_patterns"][0]["default_shifts"] = [{"start_time": "08:00:00", "end_time": end}]
+        ssot = _ssot(case)
+        n = len(ssot["pattern_holidays"])
+        rows = ssot["rights_results"]["salary_completion"]["monthly_breakdown"]
+        assert n and sum(m["holiday_hours"] for m in rows) == pytest.approx(hours * n)

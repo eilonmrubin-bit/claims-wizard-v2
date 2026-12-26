@@ -209,7 +209,7 @@ function App() {
     childKey: string,
     value: unknown
   ) => {
-    setFormData((prev) => ({
+    setFormData((prev) => settleSnaps(prev, {
       ...prev,
       [parentKey]: {
         ...(prev[parentKey] as Record<string, unknown>),

@@ -1,13 +1,13 @@
-/** Pin button of a pattern or a salary tier: which employment periods its dates follow. */
+/** Pin button of a pattern, a salary tier or a period of severance deposits: which employment periods its dates follow. */
 import { Button, Checkbox, Divider, Popover, Tooltip } from 'antd';
-import { attachedDates } from '../snapDates';
+import { attachedDates, type Followers } from '../snapDates';
 import { displayIso } from '../formValidation';
 import { snapPin } from './snapPin';
-import type { SalaryTier, SSOTInput, WorkPattern } from '../../types';
+import type { SSOTInput } from '../../types';
 
 export default function SnapButton({ formData, item, onSnap }: {
   formData: SSOTInput;
-  item: WorkPattern | SalaryTier;
+  item: Followers;
   /** The periods to follow. Empty = detach */
   onSnap: (ids: string[]) => void;
 }) {

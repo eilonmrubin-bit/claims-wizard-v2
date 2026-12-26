@@ -535,5 +535,5 @@ def compute_severance(
         result.ineligible_reason = "לא השלים את תקופת העבודה המינימלית"
         return result
 
-    decide_path(result, actual_deposits, by_order, all_periods, deposit_periods)
+    decide_path(result, actual_deposits, by_order, all_periods, deposit_periods, eligibility)
     return result
