@@ -1127,6 +1127,13 @@ REGRESSION_CASES: list[dict] = [
                     right_specific_inputs={"industry": {"employer_size": "large", "shift_work": True}}),
      "worked_on_holidays": True,
      "work_patterns": [{**_shift_pattern("wp0", "2022-01-01", "2023-08-20", "20:00:00", "07:00:00"), "work_days": [0, 1, 2, 5]}]},
+    # The permit-cost cause has no calculation sheet, so its lines ran into the shifts cause after it and the
+    # self-check refused a right claim (26.12.2026)
+    {**_period_case("2022-01-01", "2023-08-20", wage=45, wage_type="hourly", industry="metal",
+                    name="metal shifts: with the permit cost deducted",
+                    right_specific_inputs={"industry": {"employer_size": "large", "shift_work": True}},
+                    claim_document={"permit_deduction": {"monthly_amount": 2000, "start": "2022-05", "end": "2023-04"}}),
+     "work_patterns": [_shift_pattern("wp0", "2022-01-01", "2023-08-20", "22:00:00", "07:00:00")]},
     {**_period_case("2022-01-01", "2023-08-20", wage=45, wage_type="hourly", industry="metal",
                     name="metal shifts: not marked", right_specific_inputs={"industry": {"employer_size": "large"}}),
      "work_patterns": [_shift_pattern("wp0", "2022-01-01", "2023-08-20", "22:00:00", "06:00:00")]},
