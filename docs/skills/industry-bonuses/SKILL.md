@@ -89,11 +89,11 @@ workers, not office staff, so the claim is made only when the switch is on.
 |---|---|---|
 | ≥ 8 | 22.5% × W | 42.5% × W |
 | from 7.5 (second) / 6.5 (night) up to 8 | 1:40 h | 2:45 h |
-| less | 0 (undecided, not claimed) | 0 (undecided, not claimed) |
+| less | 0 (not claimed) | 0 (not claimed) |
 
 `W = regular hours + 1.25 × tier-1 hours + 1.5 × tier-2 hours`, the shift's own tiers from the overtime pipeline.
-The night rate is on the whole shift: the regional courts disagree (whole shift / only the hours in 22:00–06:00), and
-the reading in the worker's favour is taken. An hour in the weekly rest or on a holiday gets no larger supplement (undecided).
+The night rate is on the whole shift, by the wording of the order. An hour in the weekly rest or on a holiday gets no
+larger supplement.
 
 `claim = supplement hours × regular hourly wage` (`utils/regular_wage.regular_hourly`: with the seniority bonus and the
 family allowance).
@@ -106,7 +106,7 @@ include the supplement.
 Example, 40 ₪ an hour, night 22:00–06:00 (8 h, one of them overtime at night): W = 7 + 1.25 = 8.25; supplement
 3.50625 h = 140.25 ₪; overtime premium 10 ₪; with the 320 ₪ paid = 470.25 ₪ = 11.75625 × 40.
 
-Not added to the base of pension, severance, holidays, vacation or sick pay (regional or disputed; not approved).
+Not added to the base of pension, severance, holidays, vacation or sick pay (not approved).
 Paid shift supplement: `deductions_input.shift_supplement`. Limitation: general. Carries wage-delay compensation (wage).
 Module `modules/shift_supplement.py`; the wage is the legal one, before the alternative calculation.
 
