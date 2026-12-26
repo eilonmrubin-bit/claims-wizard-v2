@@ -717,7 +717,7 @@ class TestFullDayCyclic:
     def _ep(days_per_week: list[int]) -> EffectivePeriod:
         from datetime import timedelta
         from app.ssot import DayShifts
-        from app.modules.pattern_translator import cycle_facts
+        from app.modules.pattern_cycle import cycle_facts
         overrides = {}
         shift = TimeRange(start_time=time(7, 0), end_time=time(19, 0))
         six, weekly = cycle_facts([WorkPattern(id="w", start=date(2024, 6, 1), end=date(2024, 6, 30), work_days=list(range(n)),
